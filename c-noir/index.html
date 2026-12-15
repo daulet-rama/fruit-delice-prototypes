@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru" data-flavor="melon">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fruit Delice. Фрукт. Но хрустит.</title>
+<meta name="description" content="Фруктовые снеки Fruit Delice: тонкие чипсы из дыни, арбуза, абрикоса и сливы. 50 г.">
+<meta name="theme-color" content="#0E0C0B">
+<link rel="icon" href="a/mark_light.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@200;300;500;700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="a/pouch/melon_dark.webp" imagesrcset="a/pouch/melon_dark_m.webp 720w, a/pouch/melon_dark.webp 1200w" imagesizes="(max-width: 760px) 92vw, 600px" fetchpriority="high">
+<link rel="stylesheet" href="css/main.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/"}}</script>
+</head>
+<body>
+<a class="skip" href="#buy">К покупке</a>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="Fruit Delice, в начало"><img src="a/logo_light.webp" width="815" height="497" alt="Fruit Delice"></a>
+  <a class="top-buy" href="#buy">Где купить</a>
+</header>
+
+<main>
+  <section class="hero" id="top">
+    <div class="glow glow--hero" aria-hidden="true"></div>
+    <h1 class="hero-h"><span class="w-thin">Фрукт.</span> <span class="w-bold">Но хрустит.</span></h1>
+    <div class="hero-pouch xfade" id="heroPouch">
+      <img class="xa" src="a/pouch/melon_dark.webp" srcset="a/pouch/melon_dark_m.webp 720w, a/pouch/melon_dark.webp 1200w" sizes="(max-width: 760px) 92vw, 600px" width="1200" height="1600" alt="Пакет фруктовых снеков Fruit Delice из дыни, 50 г" fetchpriority="high">
+      <img class="xb" alt="" width="1200" height="1600" aria-hidden="true">
+      <div class="sweep" aria-hidden="true"></div>
+    </div>
+    <div class="hero-meta">
+      <p class="hero-sub">Фруктовые снеки, 50&nbsp;г</p>
+      <a class="btn btn--solid" href="#turn">Попробовать хруст
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v15m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <section class="turn" id="turn" aria-label="Пакет со всех сторон">
+    <div class="turn-pin">
+      <div class="glow glow--turn" aria-hidden="true"></div>
+      <canvas id="turnCanvas" aria-hidden="true"></canvas>
+      <p class="sr-only">Пакет поворачивается на 360 градусов, затем открывается, и из него вылетают фруктовые чипсы.</p>
+      <ul class="claims">
+        <li class="claim claim--l" data-from=".04" data-to=".21"><span class="w-thin">Без добавления</span> <span class="w-bold">сахара*</span></li>
+        <li class="claim claim--r" data-from=".225" data-to=".4"><span class="w-thin">Без</span> <span class="w-bold">консервантов</span></li>
+        <li class="claim claim--l" data-from=".415" data-to=".59"><span class="w-thin">Только</span> <span class="w-bold">фрукт</span></li>
+      </ul>
+      <p class="burst-line" id="flavorLine">Янтарный хруст, сладкий как июль</p>
+    </div>
+  </section>
+
+  <section class="macro" aria-label="Чипсы на просвет">
+    <div class="macro-img xfade" id="macroImg">
+      <img class="xa" src="a/macro/melon.webp" srcset="a/macro/melon_m.webp 900w, a/macro/melon.webp 2400w" sizes="100vw" width="2400" height="1340" loading="lazy" alt="Тонкие фруктовые чипсы светятся на просвет">
+      <img class="xb" alt="" aria-hidden="true">
+    </div>
+    <h2 class="macro-h"><span class="w-thin">Тонко.</span> <span class="w-thin">Хрустко.</span> <span class="w-bold">Фруктово.</span></h2>
+  </section>
+
+  <section class="hold" id="hold" aria-label="Пакет в руках">
+    <div class="glow glow--hold" aria-hidden="true"></div>
+    <h2 class="hold-h"><span class="w-thin">Возьмите</span> <span class="w-bold">в руки.</span></h2>
+    <div class="hold-stage" id="holdStage">
+      <div class="hold-still xfade" id="holdStill">
+        <img class="xa" src="a/pouch/melon_tilt.webp" width="810" height="1080" loading="lazy" alt="Пакет Fruit Delice в полёте">
+        <img class="xb" alt="" aria-hidden="true">
+      </div>
+    </div>
+    <p class="hold-hint" id="holdHint" hidden>
+      <svg viewBox="0 0 32 16" width="32" height="16" aria-hidden="true"><path d="M9 3 4 8l5 5M23 3l5 5-5 5M4 8h24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Тяните, чтобы повернуть
+    </p>
+  </section>
+
+  <section class="close" id="buy">
+    <div class="glow glow--close" aria-hidden="true"></div>
+    <h2 class="close-h"><span class="w-thin">Хочу</span> <span class="w-bold">все четыре.</span></h2>
+    <div class="lineup" id="lineup" role="group" aria-label="Выбрать вкус"></div>
+    <div class="buy" id="buyButtons"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <img src="a/logo_light.webp" width="815" height="497" alt="Fruit Delice" loading="lazy">
+  <p class="foot-note">*Содержит природные сахара фруктов.</p>
+  <p class="foot-copy">© 2026 Fruit Delice. Фруктовые снеки, 50 г.</p>
+</footer>
+
+<nav class="dock" id="dock" aria-label="Вкус"></nav>
+
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" defer></script>
+<script src="js/main.js" defer></script>
+</body>
+</html>

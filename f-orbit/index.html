@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fruit Delice. Фруктовые снеки, которые хрустят</title>
+<meta name="description" content="Fruit Delice: чипсы из сухофруктов. Дыня, арбуз, абрикос, слива. 50 г. Без добавления сахара*, без консервантов.">
+<meta name="theme-color" content="#FFF6E0">
+<link rel="icon" href="a/mark_color.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script>
+/* mode switch before first paint: WebGL flight on capable desktops, composed stills everywhere else. ?gl=1 / ?static=1 force a mode. */
+(function(){
+  var d=document.documentElement,q=location.search,n=navigator,c=n.connection||{};
+  var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var small=Math.min(innerWidth,screen.width||innerWidth)<760||(matchMedia('(pointer: coarse)').matches&&innerWidth<1000);
+  var weak=(n.hardwareConcurrency||8)<=4||c.saveData===true;
+  var gl=false;try{var cv=document.createElement('canvas');gl=!!(window.WebGL2RenderingContext&&cv.getContext('webgl2'));}catch(e){}
+  var on=gl&&!reduced&&!small&&!weak;
+  if(/[?&]gl=1/.test(q)&&gl)on=true; if(/[?&]static=1/.test(q))on=false;
+  d.className=(on?'gl':'static')+(reduced?' reduced':'');
+})();
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<a class="skip" href="#buy">К покупке</a>
+<div class="sky" aria-hidden="true"><div class="words" id="words"></div></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="sr" role="img" aria-label="Трёхмерная сцена: четыре пакета Fruit Delice, фрукты и фруктовые чипсы парят в невесомости. Прокрутка переносит от вкуса к вкусу: дыня, арбуз, абрикос, слива."></div>
+
+<header class="top">
+  <a class="logo" href="#top" aria-label="Fruit Delice, в начало"><img src="a/logo_color.webp" width="520" height="317" alt="Fruit Delice"></a>
+  <a class="pill" href="#buy" id="buyPill" aria-label="Где купить">Где купить</a>
+</header>
+
+<main>
+  <section class="hero" id="top" data-flavor="hero" data-word="ХРУСТ">
+    <div class="still hero-still">
+        <span class="fl h-p h-p1"><img src="a/still/melon_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из дыни" loading="lazy" decoding="async"></span>
+        <span class="fl h-p h-p2"><img src="a/still/watermelon_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из арбуза" loading="lazy" decoding="async"></span>
+        <span class="fl h-p h-p3"><img src="a/still/apricot_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из абрикоса" loading="lazy" decoding="async"></span>
+        <span class="fl h-p h-p4"><img src="a/still/plum_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из сливы" loading="lazy" decoding="async"></span>
+        <span class="fl h-c h-c1"><img src="a/still/melon_chip.webp" width="503" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl h-c h-c2"><img src="a/still/watermelon_chip.webp" width="512" height="485" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl h-c h-c3"><img src="a/still/apricot_chip.webp" width="506" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl h-c h-c4"><img src="a/still/plum_chip.webp" width="502" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl h-c h-c5"><img src="a/still/watermelon_chip.webp" width="512" height="485" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl h-c h-c6"><img src="a/still/apricot_chip.webp" width="506" height="512" alt="" loading="lazy" decoding="async"></span>
+    </div>
+    <div class="hero-copy">
+      <h1>Фрукт.<br>Но&nbsp;хрустит.</h1>
+      <p>Чипсы из сухофруктов. 4&nbsp;вкуса, 50&nbsp;г.</p>
+      <div class="hero-act">
+        <a class="btn" href="#melon" data-go="melon">Выбрать вкус
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v15m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <span class="hint gl-only">Листай или жми на пакет</span>
+      </div>
+    </div>
+  </section>
+
+    <section class="st st-melon " id="melon" data-flavor="melon" data-word="ДЫНЯ">
+      <div class="copy">
+        <h2>Дыня</h2>
+        <p>Янтарный хруст, сладкий как июль</p>
+      </div>
+      <div class="still" aria-hidden="false">
+        <span class="fl s-whole"><img src="a/still/melon_whole.webp" width="501" height="520" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c1"><img src="a/still/melon_chip.webp" width="503" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-pouch"><img src="a/still/melon_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из дыни, 50 г" loading="lazy" decoding="async"></span>
+        <span class="fl s-cut"><img src="a/still/melon_cut.webp" width="520" height="382" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c2"><img src="a/still/melon_chip.webp" width="503" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c3"><img src="a/still/melon_chip.webp" width="503" height="512" alt="" loading="lazy" decoding="async"></span>
+      </div>
+    </section>
+    <section class="st st-watermelon flip" id="watermelon" data-flavor="watermelon" data-word="АРБУЗ">
+      <div class="copy">
+        <h2>Арбуз</h2>
+        <p>Сочное лето, сухой хруст</p>
+      </div>
+      <div class="still" aria-hidden="false">
+        <span class="fl s-whole"><img src="a/still/watermelon_whole.webp" width="471" height="520" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c1"><img src="a/still/watermelon_chip.webp" width="512" height="485" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-pouch"><img src="a/still/watermelon_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из арбуза, 50 г" loading="lazy" decoding="async"></span>
+        <span class="fl s-cut"><img src="a/still/watermelon_cut.webp" width="520" height="513" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c2"><img src="a/still/watermelon_chip.webp" width="512" height="485" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c3"><img src="a/still/watermelon_chip.webp" width="512" height="485" alt="" loading="lazy" decoding="async"></span>
+      </div>
+    </section>
+    <section class="st st-apricot " id="apricot" data-flavor="apricot" data-word="АБРИКОС">
+      <div class="copy">
+        <h2>Абрикос</h2>
+        <p>Солнечный хруст с кислинкой</p>
+      </div>
+      <div class="still" aria-hidden="false">
+        <span class="fl s-whole"><img src="a/still/apricot_whole.webp" width="434" height="520" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c1"><img src="a/still/apricot_chip.webp" width="506" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-pouch"><img src="a/still/apricot_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из абрикоса, 50 г" loading="lazy" decoding="async"></span>
+        <span class="fl s-cut"><img src="a/still/apricot_cut.webp" width="520" height="504" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c2"><img src="a/still/apricot_chip.webp" width="506" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c3"><img src="a/still/apricot_chip.webp" width="506" height="512" alt="" loading="lazy" decoding="async"></span>
+      </div>
+    </section>
+    <section class="st st-plum flip" id="plum" data-flavor="plum" data-word="СЛИВА">
+      <div class="copy">
+        <h2>Слива</h2>
+        <p>Глубокий вкус, тёмный хруст</p>
+      </div>
+      <div class="still" aria-hidden="false">
+        <span class="fl s-whole"><img src="a/still/plum_whole.webp" width="458" height="520" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c1"><img src="a/still/plum_chip.webp" width="502" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-pouch"><img src="a/still/plum_pouch.webp" width="592" height="760" alt="Fruit Delice, пакет чипсов из сливы, 50 г" loading="lazy" decoding="async"></span>
+        <span class="fl s-cut"><img src="a/still/plum_cut.webp" width="520" height="451" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c2"><img src="a/still/plum_chip.webp" width="502" height="512" alt="" loading="lazy" decoding="async"></span>
+        <span class="fl s-c3"><img src="a/still/plum_chip.webp" width="502" height="512" alt="" loading="lazy" decoding="async"></span>
+      </div>
+    </section>
+
+  <section class="buy" id="buy">
+    <div class="row" aria-hidden="true"><img class="r1" src="a/still/melon_pouch.webp" width="592" height="760" alt="" loading="lazy" decoding="async"><img class="r2" src="a/still/watermelon_pouch.webp" width="592" height="760" alt="" loading="lazy" decoding="async"><img class="r3" src="a/still/apricot_pouch.webp" width="592" height="760" alt="" loading="lazy" decoding="async"><img class="r4" src="a/still/plum_pouch.webp" width="592" height="760" alt="" loading="lazy" decoding="async"></div>
+    <h2>Хочу все четыре</h2>
+    <ul class="claims">
+      <li>Без добавления сахара*</li><li>Без консервантов</li><li>Только фрукт</li>
+    </ul>
+    <div class="shops" id="shops"></div>
+    <footer>
+      <img src="a/logo_light.webp" width="520" height="317" alt="Fruit Delice" loading="lazy" decoding="async">
+      <p>*Содержит природные сахара фруктов.</p>
+      <p>Фруктовые снеки Fruit Delice. Чипсы из сухофруктов, 50&nbsp;г.</p>
+    </footer>
+  </section>
+</main>
+
+<nav class="dock" id="dock" aria-label="Вкусы"><button type="button" data-go="melon" aria-pressed="false" aria-label="Дыня"><i style="--c:var(--melon)"></i>Дыня</button><button type="button" data-go="watermelon" aria-pressed="false" aria-label="Арбуз"><i style="--c:var(--watermelon)"></i>Арбуз</button><button type="button" data-go="apricot" aria-pressed="false" aria-label="Абрикос"><i style="--c:var(--apricot)"></i>Абрикос</button><button type="button" data-go="plum" aria-pressed="false" aria-label="Слива"><i style="--c:var(--plum)"></i>Слива</button></nav>
+
+<script src="a/manifest.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

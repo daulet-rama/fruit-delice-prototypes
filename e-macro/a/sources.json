@@ -1,0 +1,22 @@
+{
+ "melon_1": "master 1_fresh",
+ "melon_2": "master 2_slices",
+ "melon_3": "master 3_chips",
+ "melon_crunch": "transform",
+ "melon_pouch": "melon_dark.png",
+ "watermelon_1": "master 1_fresh",
+ "watermelon_2": "master 2_slices",
+ "watermelon_3": "master 3_chips",
+ "watermelon_crunch": "transform",
+ "watermelon_pouch": "watermelon_dark.png",
+ "apricot_1": "master 1_fresh",
+ "apricot_2": "proto 2_slices",
+ "apricot_3": "proto 3_chips",
+ "apricot_crunch": "proto (regenerated ring)",
+ "apricot_pouch": "apricot_dark.png",
+ "plum_1": "master 1_fresh",
+ "plum_2": "master 2_slices",
+ "plum_3": "master 3_chips",
+ "plum_crunch": "transform",
+ "plum_pouch": "plum_dark.png"
+}

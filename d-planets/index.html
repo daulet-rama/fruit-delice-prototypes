@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru" data-flavor="melon">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fruit Delice: фруктовые чипсы. Хруст с четырёх планет</title>
+<meta name="description" content="Фруктовые чипсы Fruit Delice: дыня, арбуз, абрикос, слива. Только фрукт, 50 г хруста.">
+<meta name="theme-color" content="#A45500">
+<link rel="icon" type="image/webp" href="a/mark_light.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="preload" as="image" href="a/pouch_melon.webp" imagesrcset="a/pouch_melon_m.webp 334w, a/pouch_melon.webp 560w" imagesizes="(max-width: 700px) 42vw, 23vw" fetchpriority="high">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<a class="skip" href="#game">Перейти к игре</a>
+
+<header class="bar">
+  <a class="bar__logo" href="#top" aria-label="Fruit Delice, в начало"><img src="a/logo_light.webp" alt="Fruit Delice" width="480" height="293"></a>
+</header>
+<a class="buyfab btn btn--cream" href="#buy" id="buyFab">Где купить</a>
+
+<main id="top">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero__sky" aria-hidden="true"></div>
+    <div class="hero__stage" id="stage">
+      <img class="hero__pouch" id="pouch" src="a/pouch_melon.webp" srcset="a/pouch_melon_m.webp 334w, a/pouch_melon.webp 560w" sizes="(max-width: 700px) 42vw, 23vw" width="560" height="1040" alt="Пакет Fruit Delice «Фруктовые снеки из дыни», 50 г" fetchpriority="high" decoding="async">
+      <div class="shadow" aria-hidden="true"></div>
+    </div>
+    <canvas class="hero__gl" id="planets" aria-hidden="true"></canvas>
+    <div class="orbs" id="orbs" aria-hidden="true"></div>
+
+    <div class="hero__title">
+      <h1 id="hero-title">Хруст с&nbsp;четырёх планет</h1>
+    </div>
+
+    <ul class="claims" aria-label="Состав">
+      <li class="sticker s1"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>Только фрукт</li>
+      <li class="sticker s2"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>Без консервантов</li>
+      <li class="sticker s3"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>Без добавления сахара*</li>
+    </ul>
+
+    <div class="hero__flavor">
+      <div class="flavor" id="flavorText">
+        <p class="flavor__name" id="fName">Дыня</p>
+        <p class="flavor__line" id="fLine">Янтарный хруст, сладкий как июль</p>
+        <p class="flavor__desc" id="fDesc">Фруктовые чипсы из&nbsp;дыни, 50&nbsp;г</p>
+      </div>
+      <div class="hero__cta">
+        <a class="btn btn--cream" href="#buy">Попробовать хруст</a>
+        <a class="btn btn--ghost" href="#game"><svg aria-hidden="true" viewBox="0 0 24 24" class="ico-play"><path d="M8 5.5v13l10.5-6.5z"/></svg>Набери 50&nbsp;г</a>
+      </div>
+    </div>
+
+    <div class="picker" role="group" aria-label="Вкус" id="picker">
+      <button class="picker__btn" type="button" data-flavor="melon" aria-pressed="true"><span class="orb" data-orb="melon"></span><span>Дыня</span></button>
+      <button class="picker__btn" type="button" data-flavor="watermelon" aria-pressed="false"><span class="orb" data-orb="watermelon"></span><span>Арбуз</span></button>
+      <button class="picker__btn" type="button" data-flavor="apricot" aria-pressed="false"><span class="orb" data-orb="apricot"></span><span>Абрикос</span></button>
+      <button class="picker__btn" type="button" data-flavor="plum" aria-pressed="false"><span class="orb" data-orb="plum"></span><span>Слива</span></button>
+    </div>
+    <p class="sr-only" aria-live="polite" id="flavorLive"></p>
+  </section>
+
+  <section class="game" id="game" aria-labelledby="game-title">
+    <div class="game__head">
+      <h2 id="game-title">Набери 50&nbsp;г</h2>
+      <p class="game__how">Лови чипсы пакетом. У&nbsp;тебя 30&nbsp;секунд.</p>
+    </div>
+    <div class="field" id="field" aria-describedby="gameHelp">
+      <canvas id="gameCanvas" aria-hidden="true"></canvas>
+      <div class="hud" aria-hidden="true">
+        <div class="hud__grams"><span class="hud__num" id="grams">0</span><span class="hud__unit">/ 50 г</span></div>
+        <div class="hud__bar"><i id="gramsBar"></i></div>
+        <div class="hud__time" id="timer">0:30</div>
+      </div>
+      <button class="hud__sound" id="soundBtn" type="button" aria-pressed="false" aria-label="Звук хруста">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="w1" d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M18 6.8a7.5 7.5 0 0 1 0 10.4"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg>
+      </button>
+      <div class="ov ov--start" id="ovStart">
+        <button class="play" id="playBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Играть</span></button>
+      </div>
+      <div class="ov ov--end" id="ovWin" hidden>
+        <p class="end__title">50&nbsp;г хруста!</p>
+        <div class="end__cta"><a class="btn btn--cream" href="#buy">Попробовать хруст</a><button class="btn btn--ghost" type="button" data-restart>Ещё раз</button></div>
+      </div>
+      <div class="ov ov--end" id="ovLose" hidden>
+        <p class="end__title">Почти: <span id="loseGrams">0</span>&nbsp;г</p>
+        <div class="end__cta"><button class="btn btn--cream" type="button" data-restart>Ещё раз</button><a class="btn btn--ghost" href="#buy">Где купить</a></div>
+      </div>
+      <p class="sr-only" id="gameHelp">Мини-игра: ловите падающие чипсы пакетом и наберите 50 граммов за 30 секунд. Управление: стрелки влево и вправо или перетаскивание пальцем по полю. Escape завершает игру.</p>
+      <p class="sr-only" aria-live="polite" id="gameLive"></p>
+    </div>
+    <a class="game__skip" href="#buy">Пропустить игру</a>
+  </section>
+
+  <section class="close" id="buy" aria-labelledby="buy-title">
+    <h2 id="buy-title">Хочу все четыре</h2>
+    <div class="close__shelf">
+      <img class="close__lineup" src="a/lineup.webp" srcset="a/lineup_m.webp 860w, a/lineup.webp 1700w" sizes="(max-width: 700px) 100vw, 1100px" width="1700" height="780" loading="lazy" decoding="async" alt="Четыре вкуса Fruit Delice: дыня, арбуз, абрикос и слива">
+      <img class="close__st c1" src="a/sticker_melon_m.webp" width="360" height="300" loading="lazy" alt="">
+      <img class="close__st c2" src="a/sticker_watermelon_m.webp" width="360" height="300" loading="lazy" alt="">
+      <img class="close__st c3" src="a/sticker_apricot_m.webp" width="360" height="300" loading="lazy" alt="">
+      <img class="close__st c4" src="a/sticker_plum_m.webp" width="360" height="300" loading="lazy" alt="">
+    </div>
+    <div class="close__buy" id="buyBtns">
+      <a class="btn btn--green" data-buy="wb" href="#buy">Wildberries</a>
+      <a class="btn btn--green" data-buy="ozon" href="#buy">Ozon</a>
+      <a class="btn btn--line" data-buy="b2b" href="#buy">Оптом и для магазинов</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <img src="a/logo_light.webp" alt="Fruit Delice" width="480" height="293" loading="lazy">
+  <p class="foot__note">*Содержит природные сахара фруктов.</p>
+  <p class="foot__copy">© 2026 Fruit Delice. Фруктовые снеки, 50&nbsp;г.</p>
+</footer>
+
+<script src="js/assets.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

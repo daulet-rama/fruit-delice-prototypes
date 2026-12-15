@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru" class="no-js">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fruit Delice — хруст из сада</title>
+<meta name="description" content="Тонкие хрустящие чипсы из дыни, арбуза, абрикоса и сливы. Фруктовые снеки Fruit Delice, 50 г.">
+<meta name="theme-color" content="#08100B">
+<link rel="icon" type="image/png" href="a/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Cormorant+SC:wght@500;600&display=swap">
+<link rel="preload" as="image" href="a/apricot_1.webp" imagesrcset="a/apricot_1.webp 1920w, a/apricot_1_hd.webp 2400w" imagesizes="100vw" media="(min-width: 761px)" fetchpriority="high">
+<link rel="preload" as="image" href="a/apricot_1_m.webp" media="(max-width: 760px)" fetchpriority="high">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  /* film grain: kept here so its URL resolves from the page folder itself */
+  body::after { content: ""; position: fixed; inset: -10%; z-index: 100; pointer-events: none;
+    background: url("a/grain.png") repeat; background-size: 112px 112px; opacity: .5; }
+  @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+    body::after { animation: grain 1.2s steps(6) infinite; }
+  }
+</style>
+<script>document.documentElement.classList.replace('no-js','js');</script>
+</head>
+<body>
+<a class="skip" href="#buy">Перейти к покупке</a>
+
+<header class="hdr">
+  <a class="hdr__logo" href="#top" aria-label="Fruit Delice, в начало страницы">
+    <img src="a/logo_light.webp" width="360" height="220" alt="Fruit Delice">
+  </a>
+</header>
+<a class="btn btn--ghost btn--sm hdr__cta" href="#buy" data-hdr-cta aria-label="Где купить">Где купить</a>
+
+<main>
+  <!-- One long take: hero → cut → drying → crunch. Static story without JS / WebGL / with reduced motion. -->
+  <section class="dry" id="top" aria-labelledby="hero-title">
+    <div class="dry__stage">
+      <canvas class="dry__gl" aria-hidden="true"></canvas>
+      <canvas class="dry__snap" aria-hidden="true"></canvas>
+      <canvas class="dry__fx" aria-hidden="true"></canvas>
+
+      <figure class="layer layer--1">
+        <div class="layer__media" data-slot="1">
+          <picture class="pic is-on" data-src="a/apricot_1.webp">
+            <source media="(max-width: 760px)" srcset="a/apricot_1_m.webp">
+            <img src="a/apricot_1.webp" srcset="a/apricot_1.webp 1920w, a/apricot_1_hd.webp 2400w" sizes="100vw" width="1920" height="1072" alt="Спелый абрикос и две сочные половинки на тёмном сланце" fetchpriority="high" decoding="async">
+          </picture>
+        </div>
+      </figure>
+
+      <div class="dry__shade" aria-hidden="true"></div>
+
+      <div class="hero__copy">
+        <h1 id="hero-title" class="hero__title"><span class="ln">Хруст</span> <span class="ln"><em>из&nbsp;сада</em></span></h1>
+        <p class="hero__sub">Тонкие чипсы из спелого фрукта</p>
+        <div class="buy buy--hero">
+          <a class="btn btn--gold" data-buy="wb" href="#buy"><span data-label>Wildberries</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+          <a class="btn btn--ghost" data-buy="ozon" href="#buy"><span data-label>Ozon</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+        </div>
+      </div>
+
+      <div class="dry__copy">
+        <h2 class="dry__title"><span class="sr">Как фрукт становится чипсом: </span><span data-fl-name>Абрикос</span></h2>
+        <p class="dry__line" data-fl-line>Солнечный хруст с кислинкой</p>
+        <ol class="caps">
+          <li class="cap">Режем тонко</li>
+          <li class="cap">Сушим медленно</li>
+          <li class="cap">Хрустит</li>
+        </ol>
+      </div>
+
+      <figure class="layer layer--2">
+        <div class="layer__media" data-slot="2">
+          <picture class="pic is-on" data-src="a/apricot_2.webp">
+            <source media="(max-width: 760px), (prefers-reduced-motion: reduce)" srcset="a/apricot_2_m.webp">
+            <img src="a/apricot_2.webp" width="1920" height="1072" alt="Абрикос, нарезанный тонкими кольцами" loading="lazy" decoding="async">
+          </picture>
+        </div>
+      </figure>
+      <figure class="layer layer--3">
+        <div class="layer__media" data-slot="3">
+          <picture class="pic is-on" data-src="a/apricot_3.webp">
+            <source media="(max-width: 760px), (prefers-reduced-motion: reduce)" srcset="a/apricot_3_m.webp">
+            <img src="a/apricot_3.webp" width="1920" height="1072" alt="Сушёные кольца абрикоса, хрустящие и тонкие" loading="lazy" decoding="async">
+          </picture>
+        </div>
+      </figure>
+
+      <figure class="layer layer--4">
+        <div class="layer__media" data-slot="crunch">
+          <picture class="pic is-on" data-src="a/apricot_crunch.webp">
+            <source media="(max-width: 760px)" srcset="a/apricot_crunch_m.webp">
+            <img src="a/apricot_crunch.webp" width="1920" height="1072" alt="Чипс из абрикоса ломается пополам, летят крошки" loading="lazy" decoding="async">
+          </picture>
+        </div>
+      </figure>
+
+      <div class="crunch__copy">
+        <h2 class="crunch__title"><span class="ln">Пробуй</span> <span class="ln">лето <em>громко</em></span></h2>
+        <button class="btn btn--ghost btn--sound" type="button" data-crunch aria-pressed="false" aria-label="Услышать хруст">
+          <svg class="ico ico--sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="w1" d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>
+          <span>Услышать хруст</span>
+        </button>
+        <p class="sr" aria-live="polite" data-crunch-status></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="close" id="buy" aria-labelledby="buy-title">
+    <div class="close__light" aria-hidden="true"></div>
+    <div class="close__pouch" data-slot="pouch">
+      <picture class="pic is-on" data-src="a/apricot_pouch.webp">
+        <img src="a/apricot_pouch.webp" srcset="a/apricot_pouch.webp 1x, a/apricot_pouch_hd.webp 2x" width="720" height="960" alt="Пакет Fruit Delice «Фруктовые снеки из абрикоса», 50 г" loading="lazy" decoding="async">
+      </picture>
+    </div>
+    <div class="close__copy">
+      <h2 id="buy-title" class="close__title">Хрустни <em>лето</em></h2>
+      <p class="close__meta">Фруктовые снеки <span aria-hidden="true">·</span> 4 вкуса <span aria-hidden="true">·</span> 50 г</p>
+      <ul class="claims">
+        <li>Без добавления сахара*</li>
+        <li>Без консервантов</li>
+        <li>Только фрукт</li>
+      </ul>
+      <div class="buy buy--close">
+        <a class="btn btn--gold" data-buy="wb" href="#buy"><span data-label>Wildberries</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn--gold" data-buy="ozon" href="#buy"><span data-label>Ozon</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn--ghost btn--wide" data-buy="b2b" href="#buy"><span data-label>Оптом и для магазинов</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="ftr">
+  <img class="ftr__logo" src="a/logo_light.webp" width="360" height="220" alt="Fruit Delice" loading="lazy">
+  <div class="ftr__text">
+    <p class="ftr__note">*Содержит природные сахара фруктов.</p>
+    <p class="ftr__copy">© 2026 Fruit Delice. Фруктовые снеки сушёные: дыня, арбуз, абрикос, слива. 50&nbsp;г.</p>
+  </div>
+</footer>
+
+<div class="dock" role="group" aria-label="Выбор вкуса">
+  <button type="button" class="dock__chip" aria-expanded="false" aria-controls="dock-list" aria-label="Выбрать вкус"><i class="sw" aria-hidden="true"></i><span class="dock__chip-k">Вкус:</span> <span data-fl-name>Абрикос</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg></button>
+  <div class="dock__list" id="dock-list">
+    <button type="button" data-flavor="melon" aria-pressed="false" style="--c:#F2A622"><i class="sw" aria-hidden="true"></i>Дыня</button>
+    <button type="button" data-flavor="watermelon" aria-pressed="false" style="--c:#E3342C"><i class="sw" aria-hidden="true"></i>Арбуз</button>
+    <button type="button" data-flavor="apricot" aria-pressed="true" style="--c:#F07423"><i class="sw" aria-hidden="true"></i>Абрикос</button>
+    <button type="button" data-flavor="plum" aria-pressed="false" style="--c:#9B4A98"><i class="sw" aria-hidden="true"></i>Слива</button>
+  </div>
+</div>
+
+<script src="js/plates.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" defer></script>
+<script src="js/main.js" defer></script>
+</body>
+</html>
