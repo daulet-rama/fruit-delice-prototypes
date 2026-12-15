@@ -5,11 +5,14 @@
   --bg1:#FFF6E0; --bg2:#FFE0BD; --ink:#1E4602; --main:#F2A622;
   --ease:cubic-bezier(.16,1,.3,1);
   --pad:clamp(20px,4.4vw,72px);
+  --display:'Unbounded','Golos Text',system-ui,sans-serif;
+  --text:'Golos Text',system-ui,sans-serif;
+  --rw:clamp(96px,17vw,250px);
 }
 *,*::before,*::after{box-sizing:border-box}
 html{overflow-x:clip; scroll-behavior:smooth; scrollbar-color:var(--ink) var(--bg1); scrollbar-width:thin; -webkit-text-size-adjust:100%}
 html.reduced{scroll-behavior:auto}
-body{margin:0; font-family:'Onest',system-ui,sans-serif; font-weight:500; color:var(--ink); background:var(--bg1);
+body{margin:0; font-family:var(--text); font-weight:500; color:var(--ink); background:var(--bg1);
   -webkit-font-smoothing:antialiased; overflow-x:clip; caret-color:var(--main)}
 ::selection{background:var(--ink); color:var(--cream)}
 ::-webkit-scrollbar{width:10px} ::-webkit-scrollbar-track{background:var(--bg1)} ::-webkit-scrollbar-thumb{background:var(--ink); border-radius:10px; border:2px solid var(--bg1)}
@@ -21,53 +24,56 @@ a{color:inherit}
 .skip{position:fixed; left:12px; top:-80px; z-index:20; background:var(--ink); color:var(--cream); padding:12px 18px; border-radius:999px; font-weight:700; text-decoration:none}
 .skip:focus{top:12px}
 
-/* ---------- sky: pastel gradient + giant outline word ---------- */
+/* ---------- sky: pastel gradient + giant outline word (scene.js repeats this gradient per pixel for the fog) ---------- */
 .sky{position:fixed; inset:0; z-index:0; overflow:hidden;
   background:
     radial-gradient(70vmax 60vmax at 82% 12%, color-mix(in srgb,#fff 62%,transparent), transparent 62%),
     radial-gradient(80vmax 70vmax at 8% 96%, var(--bg2), transparent 68%),
     linear-gradient(155deg, var(--bg1), var(--bg2))}
-.words span{position:absolute; inset:0; display:grid; place-items:center; opacity:0; transform:scale(1.12); filter:blur(14px);
+.words span{position:absolute; inset:0; display:grid; place-items:center; opacity:0; transform:scale(1.12); filter:blur(14px); will-change:transform,opacity;
   transition:opacity .7s var(--ease), transform 1.1s var(--ease), filter .7s var(--ease)}
 .words span.on{opacity:1; transform:none; filter:none}
-.words span::before{content:attr(data-w); font-weight:900; line-height:.8; letter-spacing:-.04em; white-space:nowrap;
-  font-size:calc(128vw / var(--n)); color:transparent; -webkit-text-stroke:2px color-mix(in srgb,var(--ink) 20%,transparent)}
+.words span::before{content:attr(data-w); font-family:var(--display); font-weight:900; line-height:.8; letter-spacing:-.03em; white-space:nowrap;
+  font-size:calc(104vw / var(--n)); color:transparent; -webkit-text-stroke:2px color-mix(in srgb,var(--ink) 22%,transparent)}
 @supports not (-webkit-text-stroke:1px #000){ .words span::before{color:color-mix(in srgb,var(--ink) 8%,transparent)} }
 @media (max-aspect-ratio:4/5){
-  .words span::before{font-size:calc(128svh / var(--n)); transform:rotate(-90deg); -webkit-text-stroke-width:1.5px}
+  .words span::before{font-size:calc(104svh / var(--n)); transform:rotate(-90deg); -webkit-text-stroke-width:1.5px}
 }
 .reduced .words span{transition:none; transform:none; filter:none}
+/* WebGL flight: the words are driven per frame (they sweep across with the camera), no CSS transition */
+.live .words span{transition:none; filter:none}
 
-#gl{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:none; opacity:0; transition:opacity 1.2s ease; touch-action:pan-y}
+#gl{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:none; opacity:0; transition:opacity .9s ease; touch-action:pan-y}
 .gl #gl{display:block} #gl.ready{opacity:1}
 
 /* ---------- chrome ---------- */
 .top{position:absolute; inset:0 0 auto 0; z-index:6; padding:clamp(14px,2vw,26px) var(--pad); pointer-events:none}
 .logo{display:inline-block; width:clamp(104px,9.4vw,140px); pointer-events:auto}
-.pill{position:fixed; top:clamp(14px,2vw,26px); right:var(--pad); z-index:7; pointer-events:auto;
+.pill{position:fixed; top:clamp(14px,2vw,26px); right:var(--pad); z-index:8; pointer-events:auto;
   display:inline-flex; align-items:center; height:46px; padding:0 20px; border-radius:999px; text-decoration:none; font-weight:700; font-size:15px;
   background:var(--cream); color:var(--ink); box-shadow:0 8px 24px -10px color-mix(in srgb,var(--ink) 55%,transparent);
   transition:transform .35s var(--ease), background-color .3s, color .3s, opacity .3s, visibility .3s}
 .pill:hover{background:var(--ink); color:var(--cream); transform:translateY(-2px)}
 .pill:active{transform:scale(.96)}
 .away{opacity:0; visibility:hidden; pointer-events:none}
+.scrim{display:none}
 
 .dock{position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); translate:-50% 0; z-index:7; display:flex; gap:2px; padding:5px; border-radius:999px;
   background:color-mix(in srgb,var(--cream) 80%,transparent); -webkit-backdrop-filter:blur(14px) saturate(1.3); backdrop-filter:blur(14px) saturate(1.3);
-  box-shadow:0 14px 34px -14px color-mix(in srgb,var(--ink) 60%,transparent); transition:opacity .3s, visibility .3s, translate .5s var(--ease)}
+  box-shadow:0 14px 34px -14px color-mix(in srgb,var(--ink) 60%,transparent); transition:opacity .25s, visibility .25s, translate .5s var(--ease)}
 .dock.away{translate:-50% 30px}
 .dock button{all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:8px; height:46px; padding:0 18px; border-radius:999px;
-  font:700 15px/1 'Onest',sans-serif; color:var(--ink); white-space:nowrap; transition:background-color .35s var(--ease), color .35s var(--ease), transform .3s var(--ease)}
+  font:700 15px/1 var(--text); color:var(--ink); white-space:nowrap; transition:background-color .35s var(--ease), color .35s var(--ease), transform .3s var(--ease)}
 .dock button i{width:11px; height:11px; border-radius:50%; background:var(--c); box-shadow:0 0 0 2px var(--cream); flex:none; transition:transform .4s var(--ease)}
 .dock button:hover i{transform:scale(1.45)}
 .dock button:active{transform:scale(.95)}
-.dock button[aria-pressed=true]{background:var(--ink); color:var(--cream)}
+.dock button[aria-current=true]{background:var(--ink); color:var(--cream)}
 .dock button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
 
 main{position:relative; z-index:2; overflow-x:clip}
 .gl main{pointer-events:none}
-.gl main :is(a,button,h1,h2,p,.buy){pointer-events:auto}
-.gl .still{display:none}
+.gl main :is(a,button,.hero-copy h1,.hero-copy p,.buy){pointer-events:auto}
+.gl .st .still{display:none}
 .static .gl-only{display:none}
 
 .btn{display:inline-flex; align-items:center; gap:10px; height:58px; padding:0 28px; border-radius:999px; background:var(--ink); color:var(--cream);
@@ -79,11 +85,12 @@ main{position:relative; z-index:2; overflow-x:clip}
 
 /* ---------- hero ---------- */
 .hero{position:relative; min-height:100svh; display:grid; align-items:end; padding:0 var(--pad) clamp(96px,13svh,140px)}
-.hero-copy{position:relative; max-width:min(92vw,640px)}
-h1{font-weight:900; font-size:clamp(3.3rem,8.4vw,6rem); line-height:.9; letter-spacing:-.04em; text-wrap:balance}
-.hero-copy p{margin-top:clamp(14px,2vh,22px); font-size:clamp(1.05rem,1.5vw,1.3rem); font-weight:600; max-width:26ch}
+.hero-copy{position:relative; max-width:min(92vw,700px)}
+h1,h2{font-family:var(--display); font-weight:800; letter-spacing:-.045em}
+h1{font-size:clamp(2.5rem,5.7vw,4.9rem); line-height:.98; text-wrap:balance}
+.hero-copy p{margin-top:clamp(14px,2vh,22px); font-size:clamp(1.05rem,1.5vw,1.3rem); font-weight:600; max-width:32ch; text-wrap:balance}
 .hero-act{margin-top:clamp(20px,3.2vh,32px); display:flex; align-items:center; gap:20px; flex-wrap:wrap}
-.hint{font-size:14px; font-weight:600; opacity:.78}
+.hint{font-size:14px; font-weight:600; opacity:.8}
 @media (prefers-reduced-motion:no-preference){
   h1,.hero-copy p,.hero-act{animation:rise 1.1s var(--ease) both}
   .hero-copy p{animation-delay:.1s} .hero-act{animation-delay:.2s}
@@ -92,46 +99,58 @@ h1{font-weight:900; font-size:clamp(3.3rem,8.4vw,6rem); line-height:.9; letter-s
 
 /* ---------- stations ---------- */
 .st{position:relative; min-height:100svh; display:grid; align-items:center; padding:0 var(--pad)}
-.gl .st{min-height:120svh}
-.copy{position:relative; max-width:min(44vw,560px)}
+.gl .st{min-height:140svh}
+.copy{position:relative; max-width:min(44vw,600px)}
 .st.flip .copy{justify-self:end; text-align:right}
-h2{font-weight:900; letter-spacing:-.04em; line-height:.92}
-.st h2{font-size:clamp(3.6rem,8vw,6rem)}
-.st p{margin-top:14px; font-size:clamp(1.15rem,1.9vw,1.6rem); font-weight:600; line-height:1.2; max-width:15ch; text-wrap:balance}
+h2{line-height:.98}
+.st h2{font-size:clamp(2.6rem,6vw,5rem)}
+.st p{margin-top:16px; font-size:clamp(1.15rem,1.9vw,1.6rem); font-weight:600; line-height:1.2; max-width:15ch; text-wrap:balance}
 .st.flip p{margin-left:auto}
-.gl .copy h2{clip-path:inset(0 0 100% 0); transform:translateY(.35em); transition:clip-path .9s var(--ease), transform .9s var(--ease)}
-.gl .copy p{opacity:0; transform:translateY(18px); transition:opacity .6s ease .12s, transform .9s var(--ease) .12s}
-.gl .st.on .copy h2{clip-path:inset(-.1em -.1em -.2em -.1em); transform:none}
-.gl .st.on .copy p{opacity:1; transform:none}
+/* WebGL flight: the copy is pinned to the frame and shown only while the camera holds at its station */
+.gl .st .copy{position:fixed; top:50%; left:var(--pad); translate:0 -50%; z-index:1; visibility:hidden; transition:visibility 0s .5s}
+.gl .st.flip .copy{left:auto; right:var(--pad)}
+.gl .st.on .copy{visibility:visible; transition-delay:0s}
+.gl .copy h2{clip-path:inset(0 0 100% 0); transform:translateY(.4em); transition:clip-path .45s var(--ease), transform .45s var(--ease)}
+.gl .copy p{opacity:0; transform:translateY(18px); transition:opacity .3s ease, transform .45s var(--ease)}
+.gl .st.on .copy h2{clip-path:inset(-.15em -.1em -.25em -.1em); transform:none; transition-duration:.9s}
+.gl .st.on .copy p{opacity:1; transform:none; transition-duration:.6s,.9s; transition-delay:.14s}
 
-/* ---------- static composition (mobile / reduced motion / no WebGL) ---------- */
+/* ---------- composed stills: static mode (mobile / reduced motion / no WebGL) and the first-paint poster ---------- */
 .still{position:absolute; pointer-events:none}
 .fl{position:absolute; display:block; rotate:var(--r,0deg); filter:drop-shadow(0 22px 22px color-mix(in srgb,var(--ink) 26%,transparent))}
 .fl img{width:100%}
-.hero-still{inset:0 0 0 36%}
-.h-p1{left:24%; top:17%; width:33%; --r:-8deg; --p:26; z-index:3}
-.h-p2{left:54%; top:8%;  width:26%; --r:11deg; --p:44; z-index:2}
-.h-p3{left:3%;  top:9%;  width:21%; --r:-17deg; --p:60; z-index:1}
-.h-p4{left:74%; top:40%; width:24%; --r:15deg; --p:36; z-index:2}
+.hero-still{inset:0 0 0 36%; transition:opacity .9s ease, visibility 0s .9s}
+.live .hero-still{opacity:0; visibility:hidden}
+.h-p1{left:22%; top:19%; width:32%; --r:-6deg; --p:26; z-index:3}
+.h-p2{left:55%; top:7%;  width:25%; --r:9deg; --p:44; z-index:2}
+.h-p3{left:71%; top:49%; width:23%; --r:13deg; --p:36; z-index:2}
+.h-p4{left:2%;  top:6%;  width:19%; --r:-15deg; --p:60; z-index:1}
 .h-c{z-index:4}
-.h-c1{left:30%; top:72%; width:12%; --r:20deg; --p:80}
-.h-c2{left:47%; top:66%; width:12%; --r:-30deg; --p:70}
-.h-c3{left:82%; top:16%; width:10%; --r:40deg; --p:90}
-.h-c4{left:63%; top:74%; width:11%; --r:12deg; --p:50; z-index:1}
-.h-c5{left:40%; top:4%;  width:8%;  --r:-50deg; --p:100; z-index:0}
-.h-c6{left:0;   top:40%; width:9%;  --r:70deg; --p:64}
+.h-c1{left:30%; top:76%; width:12%; --r:20deg; --p:80}
+.h-c2{left:50%; top:68%; width:11%; --r:-30deg; --p:70}
+.h-c3{left:84%; top:14%; width:10%; --r:40deg; --p:90}
+.h-c4{left:60%; top:80%; width:10%; --r:12deg; --p:50; z-index:1}
+.h-c5{left:41%; top:3%;  width:8%;  --r:-50deg; --p:100; z-index:0}
+.h-c6{left:0;   top:44%; width:9%;  --r:70deg; --p:64}
 
 .static .st{grid-template-columns:1fr 1fr; gap:4vw}
 .static .st .still{position:relative; height:min(78svh,720px); grid-column:2; grid-row:1}
 .static .st.flip .still{grid-column:1} .static .st.flip .copy{grid-column:2}
 .static .st .copy{grid-row:1}
-.s-pouch{left:26%; top:5%; width:48%; --r:8deg; --p:24; z-index:2}
-.flip .s-pouch{--r:-8deg}
-.s-whole{left:0; top:4%; width:34%; --r:-10deg; --p:60; z-index:1}
-.s-cut{left:3%; bottom:5%; width:40%; --r:6deg; --p:44; z-index:3}
+.s-pouch{left:27%; top:4%; width:46%; --r:6deg; --p:24; z-index:2}
+.flip .s-pouch{--r:-6deg}
+.s-whole{left:0; top:3%; width:34%; --r:-10deg; --p:60; z-index:1}
+.s-cut{left:2%; bottom:5%; width:38%; --r:6deg; --p:44; z-index:3}
 .s-c1{right:2%; top:8%; width:20%; --r:24deg; --p:90; z-index:1}
-.s-c2{right:0; bottom:12%; width:24%; --r:-18deg; --p:70; z-index:3}
-.s-c3{left:44%; bottom:0; width:16%; --r:50deg; --p:100; z-index:3}
+.s-c2{right:0; bottom:12%; width:23%; --r:-18deg; --p:70; z-index:3}
+.s-c3{left:46%; bottom:0; width:17%; --r:50deg; --p:100; z-index:3}
+.flip .s-whole{left:auto; right:0} .flip .s-cut{left:auto; right:2%} .flip .s-c1{right:auto; left:2%} .flip .s-c2{right:auto; left:0}
+
+/* touch / pointer zero-g: packs can be tapped (spin + chip burst), the collage leans after the finger */
+.static .tap{pointer-events:auto; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:pan-y}
+.static .fl img{translate:calc(var(--mx,0) * var(--p,40) * .3px) calc(var(--my,0) * var(--p,40) * .3px); transition:translate .7s var(--ease)}
+.spark{position:absolute; z-index:5; pointer-events:none; width:15%; left:0; top:0}
+.reduced .fl img{translate:none; transition:none}
 
 @media (prefers-reduced-motion:no-preference){
   .static .fl img{animation:float var(--d,7s) ease-in-out infinite alternate}
@@ -146,13 +165,16 @@ h2{font-weight:900; letter-spacing:-.04em; line-height:.92}
 /* ---------- closing band ---------- */
 .buy{position:relative; z-index:3; margin-top:22svh; background:var(--green); color:var(--cream); text-align:center;
   border-radius:clamp(32px,5vw,72px) clamp(32px,5vw,72px) 0 0; padding:0 var(--pad) 0}
-.gl .buy{margin-top:10svh}
+.gl .buy{margin-top:34svh}
 .buy :focus-visible{outline-color:var(--cream)}
 .buy ::selection{background:var(--cream); color:var(--green)}
 .row{display:flex; justify-content:center; align-items:flex-end; margin-top:0; transform:translateY(-34%); margin-bottom:calc(clamp(120px,19vw,270px) * -.36)}
-.row img{width:clamp(96px,17vw,250px); margin:0 clamp(-22px,-1.6vw,-8px); filter:drop-shadow(0 26px 22px rgba(8,26,0,.5)); transition:transform .6s var(--ease)}
+.row img{width:var(--rw); margin:0 clamp(-22px,-1.6vw,-8px); filter:drop-shadow(0 26px 22px rgba(8,26,0,.5)); transition:transform .6s var(--ease)}
 .row .r1{rotate:-9deg; translate:0 8%} .row .r2{rotate:-3deg; z-index:1} .row .r3{rotate:4deg; z-index:1} .row .r4{rotate:10deg; translate:0 8%}
-.buy h2{font-size:clamp(2.7rem,7.4vw,6rem); text-wrap:balance}
+/* WebGL: the row is an empty slot, the four 3D packs fly into it and ride the band (scene.js) */
+.gl .row{width:calc(var(--rw) * 3.4); height:calc(var(--rw) * 1.32); margin-inline:auto}
+.gl .row img{display:none}
+.buy h2{font-size:clamp(2rem,5.4vw,4.6rem); text-wrap:balance}
 .claims{list-style:none; padding:0; margin-top:clamp(18px,3vh,28px); display:flex; flex-wrap:wrap; justify-content:center; gap:8px clamp(18px,3vw,40px); font-weight:600; font-size:clamp(1rem,1.5vw,1.25rem)}
 .claims li{display:flex; align-items:center; gap:10px}
 .claims li::before{content:""; width:9px; height:9px; border-radius:50% 50% 50% 0; background:var(--melon); rotate:-45deg}
@@ -172,27 +194,34 @@ footer img{width:112px; grid-row:span 2}
 /* ---------- mobile ---------- */
 @media (max-width:760px){
   .pill{height:44px; padding:0 16px; font-size:14px}
+  .top{z-index:8}
+  .hero-copy p{max-width:none; text-wrap:pretty}
+  /* soft header: content dissolves into the sky before it reaches the logo line and the buy pill */
+  .static .scrim{display:block; position:fixed; inset:0 0 auto 0; height:92px; z-index:7; pointer-events:none; transition:opacity .3s, visibility .3s;
+    background:linear-gradient(color-mix(in srgb,var(--bg1) 96%,transparent) 38%, color-mix(in srgb,var(--bg1) 0%,transparent))}
   .dock button{height:44px; padding:0 11px; gap:6px; font-size:13.5px}
   .dock button i{width:9px; height:9px}
   .hero{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
-  h1{font-size:clamp(3.1rem,15.4vw,4.4rem)}
+  h1{font-size:clamp(2.2rem,10.6vw,3.2rem)}
   .btn{height:56px}
   .hero-still{inset:9svh 0 auto 0; height:50svh}
-  .h-p1{left:27%; top:16%; width:44%; --p:14}
-  .h-p2{left:63%; top:3%;  width:33%; --p:26}
-  .h-p3{left:1%;  top:6%;  width:30%; --p:34}
-  .h-p4{left:66%; top:52%; width:30%; --p:20}
-  .h-c1{left:6%; top:66%; width:19%} .h-c2{left:44%; top:84%; width:17%} .h-c3{left:52%; top:2%; width:12%}
-  .h-c4{left:82%; top:38%; width:16%} .h-c5{left:40%; top:-4%; width:11%} .h-c6{left:-3%; top:44%; width:14%}
-  .static .st{grid-template-columns:1fr; grid-template-rows:auto 1fr; gap:0; align-items:start; padding-top:12svh; padding-bottom:10svh; min-height:100svh}
+  .h-p1{left:25%; top:18%; width:46%; --p:14}
+  .h-p2{left:62%; top:2%;  width:34%; --p:26}
+  .h-p3{left:66%; top:54%; width:30%; --p:20}
+  .h-p4{left:1%;  top:5%;  width:30%; --p:34}
+  .h-c1{left:5%; top:66%; width:19%} .h-c2{left:44%; top:86%; width:17%} .h-c3{left:50%; top:1%; width:13%}
+  .h-c4{left:84%; top:40%; width:15%} .h-c5{left:36%; top:-5%; width:11%} .h-c6{left:-3%; top:46%; width:14%}
+  .static .st{grid-template-columns:1fr; grid-template-rows:auto auto; gap:0; align-items:start; padding-top:5svh; padding-bottom:5svh; min-height:0; scroll-margin-top:40px}
   .static .st .copy,.static .st.flip .copy{grid-column:1; grid-row:1; max-width:none}
-  .static .st .still,.static .st.flip .still{grid-column:1; grid-row:2; height:auto; min-height:56svh; margin:2svh -6px 0}
-  .st h2{font-size:clamp(3.4rem,19vw,5rem)}
-  .s-pouch{left:24%; top:4%; width:54%}
-  .s-whole{width:38%; top:0}
-  .s-cut{width:46%; bottom:2%}
-  .s-c1{width:24%} .s-c2{width:28%} .s-c3{width:20%}
-  .buy{margin-top:16svh; padding-bottom:0}
+  .static .st .still,.static .st.flip .still{grid-column:1; grid-row:2; height:118vw; min-height:0; margin:1svh -8px 0}
+  .st h2{font-size:clamp(2.5rem,13vw,3.6rem)}
+  .st p{font-size:1.15rem; margin-top:10px}
+  .s-pouch{left:19%; top:3%; width:63%}
+  .s-whole{width:36%; top:0}
+  .s-cut{width:42%; bottom:3%}
+  .s-c1{width:24%; top:30%; right:-1%} .s-c2{width:27%; bottom:8%} .s-c3{width:20%; left:44%}
+  .flip .s-c1{left:-1%} .flip .s-c3{left:36%}
+  .buy{margin-top:14svh; padding-bottom:0}
   .row img{width:27vw; margin:0 -3vw}
   .row{margin-bottom:-4vw}
   .shops{flex-direction:column; align-items:stretch}
