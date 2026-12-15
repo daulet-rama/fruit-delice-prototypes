@@ -68,12 +68,15 @@
     if (!q || !q.sd || !q.sd.dir || R.classList.contains('is-static') || RM) return;
     var dir = function (s) { return s.replace(/\/?$/, '/'); }, nn = function (n) { return (n < 10 ? '0' : '') + n + '.webp'; };
     var fr = function (x) { return (((Math.round(x / 5) % 72) + 72) % 72) + 1; };
-    var hd = (q.hd && q.hd.frames) || A.hold || [], pose = !deep && A.hero && isFinite(A.hero.deg) ? A.hero.deg : 0;
+    var hdAll = (q.hd && q.hd.frames) || A.hold || [], hd = A.hold || hdAll, pose = !deep && A.hero && isFinite(A.hero.deg) ? A.hero.deg : 0;
     var near = [fr(pose - 5), fr(pose), fr(pose + 5)], want = hd.concat([1, 19, 55], near);
     want.forEach(function (n, i) {
       if (want.indexOf(n) === i && (q.frames || []).indexOf(n) >= 0 && (!slow || (n <= 19 ? n - 1 : n - 73) % 2 === 0)) add(img(dir(q.sd.dir) + nn(n)), 1);
     });
-    if (!phone && !slow && q.hd && q.hd.dir) hd.forEach(function (n) { if (near.indexOf(n) >= 0) add(img(dir(q.hd.dir) + nn(n)), 2.3); });
+    // HD only where the engine will draw it (slot x DPR above the 720 px set; the title slot is ~0.78 of the viewport height),
+    // and never the title pose itself: its HD frame is the page's own hero image
+    var big = Math.min(w.innerHeight * 0.78, w.innerWidth * 0.6) * Math.min(2, w.devicePixelRatio || 1) > 760;
+    if (!phone && !slow && big && q.hd && q.hd.dir) hdAll.forEach(function (n) { if (near.indexOf(n) >= 0 && (deep || n !== near[1])) add(img(dir(q.hd.dir) + nn(n)), 2.3); });
   }
   function onScript(e) { if (e.target && e.target.tagName === 'SCRIPT') scan(); }
   d.addEventListener('load', onScript, true);

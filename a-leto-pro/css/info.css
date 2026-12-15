@@ -18,12 +18,18 @@
   position: relative;
   z-index: 21;
   color: var(--green);
+  overflow-x: clip;                               /* the specimen cut-outs overhang their column: never a sideways scroll */
 }
 #info[data-f="watermelon"] { --info-c: var(--watermelon); --info-on: var(--cream); }
 #info[data-f="apricot"]    { --info-c: var(--apricot); }
 #info[data-f="plum"]       { --info-c: var(--plum); --info-on: var(--cream); }
 
 #info [hidden], .info-foot [hidden] { display: none !important; }
+/* Until the pinned book has its tall scroll track, #info would sit one screen below the title: inside the browser's
+   lazy-load margin, so its pictures (120-380 KB) would download during the first screen. The layer stays out of layout
+   until the engine reports its mode (data-mode is set in the same task that builds the track; js/info.js adds
+   .fd-info-on at window load as a safety). The static book and the no-JS page never match this. */
+html.js.is-pinned:not([data-mode]):not(.fd-info-on) #info { display: none; }
 #info img { display: block; max-width: none; }
 
 /* ---------- a page of the book ---------- */
@@ -53,7 +59,9 @@
    The book lays its paper light UNDER the content of every page (ENGINE makeLight: a multiply group of the far
    canopy and the near branch in the paper shade, plus white sunflecks). js/info.js builds the same stack inside each
    info page from FD_ASSETS.light and FDBook.CONFIG; the page carries its own paper so the multiply has paper to darken.
-   Each page has its own still pose of the branch, and a sun pool where its type sits (PLAN R4b). */
+   Each page has its own still pose of the branch, and a sun pool where its type sits (PLAN R4b): js/info.js measures
+   the heading and every caption and writes one soft hole per text into --info-pool, so green type never sits on leaf
+   shade (>= 4.5:1). The pools below are the first-paint values until the measurement lands. */
 #info.has-light .info-page { isolation: isolate; }
 /* pages meet in open sun: each page's leaves fade out toward its top and bottom edge (no straight seam) */
 .info-page {
@@ -79,7 +87,8 @@ html.is-pinned .info-light { background-image: none; }
   transform: var(--info-pose, none); transform-origin: 6% 4%;
 }
 .info-light__far, .info-light__near { background-color: var(--info-l-shade, #8F87AB); }
-.info-light__far { -webkit-mask-image: var(--info-l-far); mask-image: var(--info-l-far); opacity: var(--info-l-far-o, .55); }
+/* the far canopy is lighter here than in the book (x .6): on a quiet page of pictures it must read as air, not as a wash */
+.info-light__far { -webkit-mask-image: var(--info-l-far); mask-image: var(--info-l-far); opacity: calc(var(--info-l-far-o, .55) * .6); }
 .info-light__near { -webkit-mask-image: var(--info-l-near); mask-image: var(--info-l-near); }
 .info-light__fleck {
   background-color: var(--info-l-fleck-c, #FFF); opacity: var(--info-l-fo, .85);
@@ -339,9 +348,10 @@ html.is-pinned .info-light { background-image: none; }
 a.info-shop:hover { background: var(--cream-2); }
 a.info-shop--b2b:hover { background: none; text-decoration-color: var(--melon); }
 .info-shop:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; box-shadow: 0 0 0 6px var(--green); }
-/* no URL yet: a muted entry, never a dead link (PLAN R9d) */
-.info-shop.is-muted { background: transparent; color: var(--cream); border-style: dashed; border-color: color-mix(in srgb, var(--cream) 62%, transparent); }
-.info-shop--b2b.is-muted { border-color: transparent; text-decoration-style: dashed; text-decoration-color: color-mix(in srgb, var(--cream) 62%, transparent); }
+/* no URL yet: a muted entry, never a dead link (PLAN R9d). A span is never styled as something to tap: the shops are
+   dashed outlines, wholesale is plain text with no underline. */
+span.info-shop, .info-shop.is-muted { background: transparent; color: var(--cream); border-style: dashed; border-color: color-mix(in srgb, var(--cream) 62%, transparent); cursor: default; }
+span.info-shop--b2b, .info-shop--b2b.is-muted { border-color: transparent; text-decoration: none; color: color-mix(in srgb, var(--cream) 82%, transparent); }
 .info-shop .info-ext { width: 14px; height: 14px; margin: 0; }
 .info-shop__rate { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .info-shop__rate svg { width: 13px; height: 13px; fill: currentColor; }

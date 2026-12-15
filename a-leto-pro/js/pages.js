@@ -216,7 +216,7 @@
       if (t < 0 || t > 1.14) {                                       // off stage: everything at its start or end state
         const s = t < 0 ? '1' : '-1';
         put(p, '--n', s); put(p, '--no', '0'); put(p, '--l1', s); put(p, '--l2', s); put(p, '--l1o', '0'); put(p, '--l2o', '0');
-        put(p, '--pv', s); put(p, '--pa-k', '1'); put(p, '--po', '0'); put(p, '--hv', s); put(p, '--hk', '1'); put(p, '--ho', '0'); put(p, '--to', '0');
+        put(p, '--pv', s); put(p, '--pa-k', '1'); put(p, '--po', '0'); put(p, '--hv', s); put(p, '--hk', '1'); put(p, '--ho', '0'); put(p, '--to', '0');   // off stage and off the page: not painted
         cls(p, 'is-on', false);
         continue;
       }
@@ -232,11 +232,11 @@
       const pIn = easeOut3(pInR), pOut = easeIn3(pOutR);
       put(p, '--pa-k', num(1 - pIn + pOut));
       put(p, '--pv', num((1 - backOut(pInR, 1.2)) - pOut));           // the 1-2 degree settle
-      put(p, '--po', num(Math.min(clamp(pInR * 5), clamp((1 - pOutR) * 4))));
+      put(p, '--po', '1');                                            // a print is paper: it slides in from beyond its bleeding edge, it never cross-fades
       const hInR = seg(t, 0.03, 0.30), hOutR = seg(t, 0.90, 1.10);
       put(p, '--hk', num(1 - backOut(hInR, 1.1) + easeIn3(hOutR)));
       put(p, '--hv', num((1 - easeOut3(hInR)) - easeIn2(hOutR)));
-      put(p, '--ho', num(Math.min(clamp(hInR * 5), clamp((1 - hOutR) * 4))));
+      put(p, '--ho', '1');                                            // the heap rises from below the page edge, opaque
     }
 
     /* the switch is the dock of the four plates */
@@ -246,9 +246,9 @@
     const tf = u - E[4], f = el.finale;
     if (u > E[3] + 0.5 * DD) cls(f, 'is-near', true);
     for (let k = 0; k < 3; k++) {
-      const r = seg(tf, 0.05 + k * 0.08, 0.27 + k * 0.08);            // the first pack is on its way while the plum plate leaves
-      put(f, '--a' + (k + 1), num(1 - backOut(r, 1.6)));              // arrives with a visible overshoot
-      put(f, '--a' + (k + 1) + 'o', num(clamp(r * 4)));
+      const r = seg(tf, 0.02 + k * 0.08, 0.27 + k * 0.08);            // the first pack is on its way while the plum plate leaves
+      put(f, '--a' + (k + 1), num(1 - backOut(r, 0.9)));              // rises from below the stage (100vh), opaque, and lands with a visible overshoot
+      put(f, '--a' + (k + 1) + 'o', num(seg(r, 0.7, 1)));             // only the contact shadow fades in, as the pack lands
     }
     put(f, '--f-land', num(seg(tf, 0.50, 0.60)));
     put(f, '--f-nudge', num(Math.sin(Math.PI * seg(tf, 0.55, 0.72))));   // the landing nudges the neighbour
@@ -267,8 +267,10 @@
   };
 
   /* =====================================================================
-     TITLE: the pack's top edge sits 0.45 x-height above the baseline of «хрустит.» (measured from the real font)
+     TITLE: the pack's top edge sits 0.34 x-height above the baseline of «хрустит.» (measured from the real font):
+     the pack overlaps the word (R4c: 0.3-0.6 x-height) and never hides it
      ===================================================================== */
+  const OVERLAP = 0.34;
   let fitRaf = 0, adjNow = 0;
   const fitTitle = () => {
     const w2 = $('.title__w2', el.h1);
@@ -289,7 +291,7 @@
     } catch (e) {}
     const r = el.slot.getBoundingClientRect();
     const it = parseFloat(getComputedStyle(el.title).getPropertyValue('--pk-it')) || 0.068;
-    const adj = clamp(adjNow + (base - 0.45 * xh) - (r.top + it * r.height), -fs * 0.3, fs * 0.3);
+    const adj = clamp(adjNow + (base - OVERLAP * xh) - (r.top + it * r.height), -fs * 0.3, fs * 0.3);
     if (Math.abs(adj - adjNow) < 0.6) return;
     adjNow = adj;
     el.title.style.setProperty('--pk-adj', adj.toFixed(1) + 'px');
@@ -354,6 +356,23 @@
     e.preventDefault();
     go(a.dataset.jump);
   });
+  /* intent: as soon as a pointer, a finger or the focus reaches a control that opens another page, that page's pictures
+     and the pack frame it lands on start downloading, so the page turn that follows has something to land on (PLAN-info
+     10.4: a tap answers at once). One small request per flavour, once; nothing on save-data connections. */
+  const warmed = new Set();
+  const warmTo = target => {
+    if (!target || warmed.has(target) || !pinned()) return;
+    warmed.add(target);
+    const i = FLAVORS.indexOf(target);
+    near(target === 'buy' ? 5 : i + 1);
+    const c = navigator.connection;
+    if (i < 0 || (c && c.saveData)) return;
+    const q = A.seq && A.seq[target], dir = q && q.sd && q.sd.dir;
+    if (!dir) return;
+    try { const im = new Image(); im.decoding = 'async'; im.src = dir + '01.webp'; if (im.decode) im.decode().catch(() => {}); } catch (e) {}
+  };
+  const intent = e => { const a = e.target.closest && e.target.closest('[data-jump]'); if (a) warmTo(a.dataset.jump); };
+  ['pointerover', 'touchstart', 'focusin'].forEach(t => D.addEventListener(t, intent, { passive: true }));
   const fromHash = () => HASH[decodeURIComponent(location.hash.slice(1)).toLowerCase()];
   W.addEventListener('hashchange', () => { const t = fromHash(); if (t && idOf(pageNow) !== t) go(t); });
 

@@ -238,6 +238,51 @@
         '<div class="info-light__flecks"><i class="info-light__fleck"></i></div></div>');
     });
     info.classList.add('has-light');
+    sunPools();
+    let raf = 0;
+    const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sunPools); };
+    window.addEventListener('resize', again, { passive: true });
+    window.addEventListener('load', again, { once: true });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+    if (window.ResizeObserver) { const ro = new ResizeObserver(again); $$('.info-page', info).forEach(pg => ro.observe(pg)); }   // an opened answer moves the type
+  }
+
+  /* ===== sun pools (PLAN R4a/b): green type sits in sun, never on leaf shade. Like ENGINE's poolOf: measure every
+     heading and caption of a page and cut one soft hole per text out of that page's shade (--info-pool is the mask of
+     .info-light__shade; holes intersect). The phone specimen row scrolls sideways, so it gets one band instead. ===== */
+  const textBox = el => {
+    let r = null;
+    try { const g = document.createRange(); g.selectNodeContents(el); r = g.getBoundingClientRect(); } catch (e) { r = null; }
+    if (!r || !r.width || !r.height) r = el.getBoundingClientRect();
+    return r;
+  };
+  function sunPools() {
+    if (!info) return;
+    $$('.info-page', info).forEach(pg => {
+      if (!pg.querySelector('.info-light')) return;
+      const pr = pg.getBoundingClientRect();
+      if (!pr.width || !pr.height) return;
+      const holes = [];
+      const hole = (cx, cy, rx, ry) => holes.push(
+        `radial-gradient(ellipse ${rx.toFixed(0)}px ${ry.toFixed(0)}px at ${(cx - pr.left).toFixed(0)}px ${(cy - pr.top).toFixed(0)}px, transparent 0, transparent 66%, #000 100%)`);
+      const of = (el, kx, px, ky, py) => {
+        const r = textBox(el);
+        if (!r.width || !r.height) return;
+        hole(r.left + r.width / 2, r.top + r.height / 2, r.width * kx + px, r.height * ky + py);
+      };
+      $$('.info-h', pg).forEach(h => of(h, 0.72, 70, 0.78, 60));
+      const row = pg.querySelector('.info-specs');
+      if (row && PHONE.matches) {
+        const c = row.querySelector('.info-spec__cap');
+        if (c) { const r = c.getBoundingClientRect(); hole(pr.left + pr.width / 2, r.top + r.height / 2, pr.width * 0.95, r.height * 0.9 + 46); }
+      } else $$('.info-spec__cap', pg).forEach(c => of(c, 0.75, 56, 0.9, 50));
+      $$('.info-step__cap, .info-tile__cap', pg).forEach(c => of(c, 0.75, 56, 0.9, 50));
+      $$('.info-qas, .info-reviews__list', pg).forEach(b => {
+        const r = b.getBoundingClientRect();
+        if (r.width && r.height) hole(r.left + r.width / 2, r.top + r.height / 2, r.width * 0.72 + 50, r.height * 0.72 + 60);
+      });
+      if (holes.length) pg.style.setProperty('--info-pool', holes.join(', '));
+    });
   }
 
   /* ===== I1: specimens ===== */
@@ -316,6 +361,10 @@
   renderFacts();
   // FD_CONFIG may arrive late (deferred scripts in a different order): render the shops once more on load
   window.addEventListener('load', renderShops, { once: true });
+  // info.css keeps the layer out of layout until the book reports its mode (no early picture downloads); if the engine
+  // never does, the layer still appears once the page has loaded
+  const showLayer = () => root.classList.add('fd-info-on');
+  if (document.readyState === 'complete') showLayer(); else window.addEventListener('load', showLayer, { once: true });
 
   window.FDInfo = {
     setFlavor: f => setFlavor(f),

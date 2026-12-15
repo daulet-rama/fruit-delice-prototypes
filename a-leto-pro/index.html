@@ -38,20 +38,33 @@
 <style>/* every asset URL the stylesheet needs lives here, relative to the site folder */
 body { background-image: url(a/grain.webp); }
 .title__shadow { -webkit-mask-image: url(a/pouch/hero_shadow.webp); mask-image: url(a/pouch/hero_shadow.webp); }
-.title__slot::before { -webkit-mask-image: url(a/pouch/hero_sil.webp); mask-image: url(a/pouch/hero_sil.webp); }
-.plate--melon .plate__cast { -webkit-mask-image: url(a/pouch/front_melon_sil.webp); mask-image: url(a/pouch/front_melon_sil.webp); }
-.plate--watermelon .plate__cast { -webkit-mask-image: url(a/pouch/front_watermelon_sil.webp); mask-image: url(a/pouch/front_watermelon_sil.webp); }
-.plate--apricot .plate__cast { -webkit-mask-image: url(a/pouch/front_apricot_sil.webp); mask-image: url(a/pouch/front_apricot_sil.webp); }
-.plate--plum .plate__cast { -webkit-mask-image: url(a/pouch/front_plum_sil.webp); mask-image: url(a/pouch/front_plum_sil.webp); }
+.title__cast i { -webkit-mask-image: url(a/pouch/hero_sil.webp); mask-image: url(a/pouch/hero_sil.webp); }
+/* static book and no-JS page: the floor-only shadow passes (contact core and a short pool; the wall shadow is a soft CSS pool, style.css) */
+.is-static .title__shadow, html:not(.js) .title__shadow { -webkit-mask-image: url(a/pouch/hero_shadow_floor.webp); mask-image: url(a/pouch/hero_shadow_floor.webp); }
+.plate--melon .plate__slot::after { -webkit-mask-image: url(a/pouch/front_melon_floor.webp); mask-image: url(a/pouch/front_melon_floor.webp); }
+.plate--watermelon .plate__slot::after { -webkit-mask-image: url(a/pouch/front_watermelon_floor.webp); mask-image: url(a/pouch/front_watermelon_floor.webp); }
+.plate--apricot .plate__slot::after { -webkit-mask-image: url(a/pouch/front_apricot_floor.webp); mask-image: url(a/pouch/front_apricot_floor.webp); }
+.plate--plum .plate__slot::after { -webkit-mask-image: url(a/pouch/front_plum_floor.webp); mask-image: url(a/pouch/front_plum_floor.webp); }
+.plate--melon .plate__cast i { -webkit-mask-image: url(a/pouch/front_melon_sil.webp); mask-image: url(a/pouch/front_melon_sil.webp); }
+.plate--watermelon .plate__cast i { -webkit-mask-image: url(a/pouch/front_watermelon_sil.webp); mask-image: url(a/pouch/front_watermelon_sil.webp); }
+.plate--apricot .plate__cast i { -webkit-mask-image: url(a/pouch/front_apricot_sil.webp); mask-image: url(a/pouch/front_apricot_sil.webp); }
+.plate--plum .plate__cast i { -webkit-mask-image: url(a/pouch/front_plum_sil.webp); mask-image: url(a/pouch/front_plum_sil.webp); }
 .plate--melon .plate__heap-shadow { -webkit-mask-image: url(a/chips/melon_heap_shadow.webp); mask-image: url(a/chips/melon_heap_shadow.webp); }
 .plate--watermelon .plate__heap-shadow { -webkit-mask-image: url(a/chips/watermelon_heap_shadow.webp); mask-image: url(a/chips/watermelon_heap_shadow.webp); }
 .plate--apricot .plate__heap-shadow { -webkit-mask-image: url(a/chips/apricot_heap_shadow.webp); mask-image: url(a/chips/apricot_heap_shadow.webp); }
 .plate--plum .plate__heap-shadow { -webkit-mask-image: url(a/chips/plum_heap_shadow.webp); mask-image: url(a/chips/plum_heap_shadow.webp); }
-.finale__cell[data-buy="melon"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_1_sil.webp); mask-image: url(a/pouch/lineup_1_sil.webp); }
-.finale__cell[data-buy="watermelon"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_2_sil.webp); mask-image: url(a/pouch/lineup_2_sil.webp); }
-.finale__cell[data-buy="apricot"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_3_sil.webp); mask-image: url(a/pouch/lineup_3_sil.webp); }
-.finale__cell[data-buy="plum"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_4_sil.webp); mask-image: url(a/pouch/lineup_4_sil.webp); }
-@media (max-width: 760px) { .title__shadow { -webkit-mask-image: url(a/pouch/hero_shadow_m.webp); mask-image: url(a/pouch/hero_shadow_m.webp); } }
+.finale__cell[data-buy="melon"] .finale__cast i { -webkit-mask-image: url(a/pouch/lineup_1_sil.webp); mask-image: url(a/pouch/lineup_1_sil.webp); }
+.finale__cell[data-buy="watermelon"] .finale__cast i { -webkit-mask-image: url(a/pouch/lineup_2_sil.webp); mask-image: url(a/pouch/lineup_2_sil.webp); }
+.finale__cell[data-buy="apricot"] .finale__cast i { -webkit-mask-image: url(a/pouch/lineup_3_sil.webp); mask-image: url(a/pouch/lineup_3_sil.webp); }
+.finale__cell[data-buy="plum"] .finale__cast i { -webkit-mask-image: url(a/pouch/lineup_4_sil.webp); mask-image: url(a/pouch/lineup_4_sil.webp); }
+@media (max-width: 760px) {
+  .title__shadow { -webkit-mask-image: url(a/pouch/hero_shadow_m.webp); mask-image: url(a/pouch/hero_shadow_m.webp); }
+  .is-static .title__shadow, html:not(.js) .title__shadow { -webkit-mask-image: url(a/pouch/hero_shadow_floor_m.webp); mask-image: url(a/pouch/hero_shadow_floor_m.webp); }
+  .plate--melon .plate__slot::after { -webkit-mask-image: url(a/pouch/front_melon_floor_m.webp); mask-image: url(a/pouch/front_melon_floor_m.webp); }
+  .plate--watermelon .plate__slot::after { -webkit-mask-image: url(a/pouch/front_watermelon_floor_m.webp); mask-image: url(a/pouch/front_watermelon_floor_m.webp); }
+  .plate--apricot .plate__slot::after { -webkit-mask-image: url(a/pouch/front_apricot_floor_m.webp); mask-image: url(a/pouch/front_apricot_floor_m.webp); }
+  .plate--plum .plate__slot::after { -webkit-mask-image: url(a/pouch/front_plum_floor_m.webp); mask-image: url(a/pouch/front_plum_floor_m.webp); }
+}
 </style>
 <script>
   /* Layout family before first paint. Motion allowed -> the book is one pinned stage (js/main.js turns the pages);
@@ -101,7 +114,7 @@ body { background-image: url(a/grain.webp); }
 <header class="top">
   <a class="top__logo" href="#top" aria-label="Fruit Delice, наверх"><img src="a/logo_color.webp" alt="" width="440" height="268"></a>
   <div class="ui">
-    <button class="sound" id="sound" type="button" aria-pressed="false">
+    <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Звук хруста">
       <svg class="ico sound__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path class="sound__on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sound__off" d="m15.5 9.5 5 5m0-5-5 5"/></svg>
       <span class="sound__label">Звук хруста</span>
     </button>
@@ -132,6 +145,7 @@ body { background-image: url(a/grain.webp); }
       <div class="title__stage">
         <div class="title__slot">
           <div class="title__shadow" aria-hidden="true"></div>
+          <span class="title__cast" aria-hidden="true"><i></i></span>
           <img class="title__pack" src="a/pouch/hero.webp" srcset="a/pouch/hero_m.webp 600w, a/pouch/hero.webp 1200w" sizes="(max-width: 760px) 80vw, 38vw" width="1200" height="1600" alt="Пакет Fruit Delice «Фруктовые снеки из дыни», 50 г" fetchpriority="high">
         </div>
         <!-- a spill of real chips around the base: two behind, three lying in front, one in the air -->
@@ -173,12 +187,12 @@ body { background-image: url(a/grain.webp); }
         </div>
         <figure class="plate__print"><img src="a/photo/melon.webp" srcset="a/photo/melon_m.webp 900w, a/photo/melon.webp 1536w" sizes="(max-width: 760px) 58vw, 38vw" width="1536" height="1920" loading="lazy" decoding="async" alt="Дынные чипсы и ломтик дыни на светлой бумаге в тени листвы"></figure>
         <div class="plate__slot">
-          <span class="plate__cast" aria-hidden="true"></span>
+          <span class="plate__cast" aria-hidden="true"><i></i></span>
           <img class="plate__pack" src="a/pouch/front_melon.webp" srcset="a/pouch/front_melon_m.webp 600w, a/pouch/front_melon.webp 1200w" sizes="(max-width: 760px) 80vw, 36vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из дыни, 50 г">
         </div>
         <div class="plate__heap">
           <span class="plate__heap-shadow" aria-hidden="true"></span>
-          <img src="a/chips/melon_heap.webp" srcset="a/chips/melon_heap_m.webp 520w, a/chips/melon_heap.webp 686w" width="686" height="697" sizes="(max-width: 760px) 46vw, 26vw" loading="lazy" decoding="async" alt="">
+          <img src="a/chips/melon_heap.webp" srcset="a/chips/melon_heap_m.webp 520w, a/chips/melon_heap.webp 1000w" width="1000" height="674" sizes="(max-width: 760px) 46vw, 26vw" loading="lazy" decoding="async" alt="">
         </div>
       </article>
 
@@ -189,12 +203,12 @@ body { background-image: url(a/grain.webp); }
         </div>
         <figure class="plate__print"><img src="a/photo/watermelon.webp" srcset="a/photo/watermelon_m.webp 900w, a/photo/watermelon.webp 1024w" sizes="(max-width: 760px) 56vw, 33vw" width="1024" height="1536" loading="lazy" decoding="async" alt="Арбузные чипсы и ломтик арбуза на светлой бумаге"></figure>
         <div class="plate__slot">
-          <span class="plate__cast" aria-hidden="true"></span>
+          <span class="plate__cast" aria-hidden="true"><i></i></span>
           <img class="plate__pack" src="a/pouch/front_watermelon.webp" srcset="a/pouch/front_watermelon_m.webp 600w, a/pouch/front_watermelon.webp 1200w" sizes="(max-width: 760px) 80vw, 36vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из арбуза, 50 г">
         </div>
         <div class="plate__heap">
           <span class="plate__heap-shadow" aria-hidden="true"></span>
-          <img src="a/chips/watermelon_heap.webp" srcset="a/chips/watermelon_heap_m.webp 520w, a/chips/watermelon_heap.webp 744w" width="744" height="605" sizes="(max-width: 760px) 46vw, 28vw" loading="lazy" decoding="async" alt="">
+          <img src="a/chips/watermelon_heap.webp" srcset="a/chips/watermelon_heap_m.webp 520w, a/chips/watermelon_heap.webp 959w" width="959" height="620" sizes="(max-width: 760px) 46vw, 28vw" loading="lazy" decoding="async" alt="">
         </div>
       </article>
 
@@ -205,12 +219,12 @@ body { background-image: url(a/grain.webp); }
         </div>
         <figure class="plate__print"><img src="a/photo/apricot.webp" srcset="a/photo/apricot_m.webp 900w, a/photo/apricot.webp 1600w" sizes="(max-width: 760px) 86vw, 64vw" width="1600" height="1276" loading="lazy" decoding="async" alt="Абрикосовые чипсы, спелые абрикосы и листья на светлой бумаге"></figure>
         <div class="plate__slot">
-          <span class="plate__cast" aria-hidden="true"></span>
+          <span class="plate__cast" aria-hidden="true"><i></i></span>
           <img class="plate__pack" src="a/pouch/front_apricot.webp" srcset="a/pouch/front_apricot_m.webp 600w, a/pouch/front_apricot.webp 1200w" sizes="(max-width: 760px) 80vw, 30vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из абрикоса, 50 г">
         </div>
         <div class="plate__heap">
           <span class="plate__heap-shadow" aria-hidden="true"></span>
-          <img src="a/chips/apricot_heap.webp" srcset="a/chips/apricot_heap_m.webp 520w, a/chips/apricot_heap.webp 823w" width="823" height="658" sizes="(max-width: 760px) 40vw, 18vw" loading="lazy" decoding="async" alt="">
+          <img src="a/chips/apricot_heap.webp" srcset="a/chips/apricot_heap_m.webp 520w, a/chips/apricot_heap.webp 1000w" width="1000" height="639" sizes="(max-width: 760px) 40vw, 18vw" loading="lazy" decoding="async" alt="">
         </div>
       </article>
 
@@ -221,12 +235,12 @@ body { background-image: url(a/grain.webp); }
         </div>
         <figure class="plate__print"><img src="a/photo/plum.webp" srcset="a/photo/plum_m.webp 900w, a/photo/plum.webp 1536w" sizes="(max-width: 760px) 58vw, 42vw" width="1536" height="1920" loading="lazy" decoding="async" alt="Сливовые чипсы и половинка сливы на светлой бумаге в тени листвы"></figure>
         <div class="plate__slot">
-          <span class="plate__cast" aria-hidden="true"></span>
+          <span class="plate__cast" aria-hidden="true"><i></i></span>
           <img class="plate__pack" src="a/pouch/front_plum.webp" srcset="a/pouch/front_plum_m.webp 600w, a/pouch/front_plum.webp 1200w" sizes="(max-width: 760px) 80vw, 36vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из сливы, 50 г">
         </div>
         <div class="plate__heap">
           <span class="plate__heap-shadow" aria-hidden="true"></span>
-          <img src="a/chips/plum_heap.webp" srcset="a/chips/plum_heap_m.webp 520w, a/chips/plum_heap.webp 823w" width="823" height="663" sizes="(max-width: 760px) 46vw, 25vw" loading="lazy" decoding="async" alt="">
+          <img src="a/chips/plum_heap.webp" srcset="a/chips/plum_heap_m.webp 520w, a/chips/plum_heap.webp 1000w" width="1000" height="754" sizes="(max-width: 760px) 46vw, 25vw" loading="lazy" decoding="async" alt="">
         </div>
       </article>
 
@@ -244,24 +258,24 @@ body { background-image: url(a/grain.webp); }
       <h2 class="finale__h" id="finale-h"><span>Хочу все&nbsp;четыре</span></h2>
       <div class="finale__row">
         <button class="finale__cell" type="button" data-buy="melon" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить дыню">
-          <span class="finale__slot" data-f="melon"></span><span class="finale__cast" aria-hidden="true"></span>
+          <span class="finale__slot" data-f="melon"></span><span class="finale__cast" aria-hidden="true"><i></i></span>
           <img class="finale__pack" src="a/pouch/lineup_1.webp" srcset="a/pouch/lineup_1_m.webp 360w, a/pouch/lineup_1.webp 573w" sizes="(max-width: 760px) 44vw, 17vw" width="573" height="1043" loading="lazy" decoding="async" alt="">
         </button>
         <button class="finale__cell" type="button" data-buy="watermelon" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить арбуз">
-          <span class="finale__slot" data-f="watermelon"></span><span class="finale__cast" aria-hidden="true"></span>
+          <span class="finale__slot" data-f="watermelon"></span><span class="finale__cast" aria-hidden="true"><i></i></span>
           <img class="finale__pack" src="a/pouch/lineup_2.webp" srcset="a/pouch/lineup_2_m.webp 360w, a/pouch/lineup_2.webp 574w" sizes="(max-width: 760px) 44vw, 17vw" width="574" height="1040" loading="lazy" decoding="async" alt="">
         </button>
         <button class="finale__cell" type="button" data-buy="apricot" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить абрикос">
-          <span class="finale__slot" data-f="apricot"></span><span class="finale__cast" aria-hidden="true"></span>
+          <span class="finale__slot" data-f="apricot"></span><span class="finale__cast" aria-hidden="true"><i></i></span>
           <img class="finale__pack" src="a/pouch/lineup_3.webp" srcset="a/pouch/lineup_3_m.webp 360w, a/pouch/lineup_3.webp 574w" sizes="(max-width: 760px) 44vw, 17vw" width="574" height="1041" loading="lazy" decoding="async" alt="">
         </button>
         <button class="finale__cell" type="button" data-buy="plum" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить сливу">
-          <span class="finale__slot" data-f="plum"></span><span class="finale__cast" aria-hidden="true"></span>
+          <span class="finale__slot" data-f="plum"></span><span class="finale__cast" aria-hidden="true"><i></i></span>
           <img class="finale__pack" src="a/pouch/lineup_4.webp" srcset="a/pouch/lineup_4_m.webp 360w, a/pouch/lineup_4.webp 573w" sizes="(max-width: 760px) 44vw, 17vw" width="573" height="1043" loading="lazy" decoding="async" alt="">
         </button>
       </div>
       <div class="finale__under">
-        <p class="claims finale__claims"><span>Только фрукт</span> <span>Без добавления сахара*</span> <span>Без консервантов</span> <span>50&nbsp;г</span></p>
+        <p class="claims finale__claims"><span>Только фрукт</span> <span>Без добавления сахара*</span> <span>Без консервантов</span> <span>50&nbsp;<b class="unit">г</b></span></p>
         <p class="note finale__note">*Содержит природные сахара фруктов.</p>
         <div class="finale__shop" data-buy-list>
           <span class="shop shop--off">Wildberries</span>
@@ -406,7 +420,10 @@ body { background-image: url(a/grain.webp); }
   <p class="info-foot__maker" data-fact="maker" hidden></p>
 </div>
   <img class="foot__logo" src="a/logo_light.webp" width="440" height="268" alt="Fruit Delice" loading="lazy">
-  <p class="foot__note">*Содержит природные сахара фруктов.</p>
+  <div class="foot__legal">
+    <p class="claims foot__claims"><span>Только фрукт</span> <span>Без добавления сахара*</span> <span>Без консервантов</span></p>
+    <p class="foot__note">*Содержит природные сахара фруктов.</p>
+  </div>
   <p class="foot__copy">© 2026 Fruit Delice</p>
 </footer>
 

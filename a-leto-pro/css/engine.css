@@ -13,9 +13,9 @@
 .fd-light {
   position: absolute; inset: 0; z-index: -1;
   overflow: hidden; pointer-events: none; contain: strict;
-  --fd-shade: rgb(143 135 171);
+  --fd-shade: rgb(158 140 160);
   --px: 50%; --py: 40%; --prx: 30vw; --pry: 22vh; --pk: 1; --fk: 1;
-  --px2: 0px; --py2: 0px; --prx2: 1px; --pry2: 1px; --pk2: 1; --px3: 0px; --py3: 0px; --prx3: 1px; --pry3: 1px; --pk3: 1;
+  --holes: linear-gradient(#000, #000);
 }
 .fd-host { isolation: isolate; }
 .fd-host--rel { position: relative; }
@@ -24,13 +24,14 @@
 .fd-shade {
   position: absolute; inset: 0;
   mix-blend-mode: multiply;
-  /* sun pools: soft holes where the page's type sits (--pk = what is left of the shade there). The first is the page's
-     name or heading; two more serve the small type of the paper pages (lead, stamp, claims). Masks intersect. */
-  --hole1: radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--pk)) 0, rgb(0 0 0 / var(--pk)) 66%, #000 100%);
-  --hole2: radial-gradient(ellipse var(--prx2) var(--pry2) at var(--px2) var(--py2), rgb(0 0 0 / var(--pk2)) 0, rgb(0 0 0 / var(--pk2)) 66%, #000 100%);
-  --hole3: radial-gradient(ellipse var(--prx3) var(--pry3) at var(--px3) var(--py3), rgb(0 0 0 / var(--pk3)) 0, rgb(0 0 0 / var(--pk3)) 66%, #000 100%);
-  -webkit-mask-image: var(--hole1), var(--hole2), var(--hole3); mask-image: var(--hole1), var(--hole2), var(--hole3);
-  -webkit-mask-composite: source-in; mask-composite: intersect;
+  /* sun pools: --holes is a small mask drawn by the engine (opaque = shade, a soft clear box around each word, line and
+     small block of green type, so the leaf shade keeps the rest of the wall). --pk = how much shade is left in the pools
+     (1 = no pools): the flat second layer adds it back, which is a plain cross-fade of the mask. */
+  -webkit-mask-image: var(--holes), linear-gradient(rgb(0 0 0 / var(--pk)), rgb(0 0 0 / var(--pk)));
+          mask-image: var(--holes), linear-gradient(rgb(0 0 0 / var(--pk)), rgb(0 0 0 / var(--pk)));
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-composite: source-over; mask-composite: add;
 }
 .fd-layer {
   position: absolute; inset: -12%;
@@ -45,10 +46,13 @@
 }
 .fd-far, .fd-near { background-color: var(--fd-shade); }
 .fd-flecks, .fd-kindle { position: absolute; inset: 0; }
-/* shade pool: no flecks behind cream type (--fk = what is left of them there) */
+/* shade pool: no flecks behind cream type (--fk = what is left of them there).
+   --kout: during a flood the bright flecks step aside where the new colour kindles (set by the engine, see kindleSet). */
 .fd-flecks {
-  -webkit-mask-image: radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--fk)) 0, rgb(0 0 0 / var(--fk)) 60%, #000 100%);
-          mask-image: radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--fk)) 0, rgb(0 0 0 / var(--fk)) 60%, #000 100%);
+  --kout: linear-gradient(#000, #000);
+  -webkit-mask-image: var(--kout), radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--fk)) 0, rgb(0 0 0 / var(--fk)) 60%, #000 100%);
+          mask-image: var(--kout), radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--fk)) 0, rgb(0 0 0 / var(--fk)) 60%, #000 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
 }
 .fd-kindle { opacity: 0; }
 /* intro: the leaves settle in from the sun corner */
@@ -108,3 +112,17 @@
   opacity: 0; transition: opacity .35s linear;
 }
 .is-pinned[data-page="5"] .fd-light::after { opacity: var(--fd-foot, 0); }
+
+/* static book: every page carries its own still light, clipped by the page box. Fade it out toward the page's top and
+   bottom edge, so two neighbouring pages never meet in a straight seam of shade (the title page starts at the top: no fade there). */
+.is-static .fd-light {
+  -webkit-mask-image: linear-gradient(transparent 0, #000 11%, #000 89%, transparent 100%);
+          mask-image: linear-gradient(transparent 0, #000 11%, #000 89%, transparent 100%);
+}
+.is-static .title > .fd-light {
+  -webkit-mask-image: linear-gradient(#000 0, #000 89%, transparent 100%);
+          mask-image: linear-gradient(#000 0, #000 89%, transparent 100%);
+}
+
+/* static plates: the leaf light stays inside the plate, off its cream page margin (the pinned book has .fd-frame for this) */
+.is-static .plate > .fd-light { clip-path: inset(var(--margin, 0px)); }

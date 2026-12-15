@@ -175,7 +175,9 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 /* ---------- claims and footnote (title page, last page) ---------- */
 .claims { margin: 0; font: 700 .8125rem/1.35 var(--sans); letter-spacing: .05em; text-transform: uppercase; }
 .claims span { white-space: nowrap; }
-.claims span + span::before { content: "\00B7"; margin: 0 .55em 0 .3em; }
+/* the separator belongs to the item before it (inside its nowrap box): a wrapped line never starts with a dot */
+.claims span:not(:last-child)::after { content: "\00B7"; margin: 0 .3em 0 .55em; }
+.claims .unit { font: inherit; text-transform: none; letter-spacing: 0; }     /* «50 г»: the unit is never set in capitals */
 .note { margin: 0; font: 500 .78125rem/1.35 var(--sans); }
 
 /* =====================================================================
@@ -185,9 +187,14 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
   --ph: max(100svh, 600px);
   --F: min(11.4vw, 20svh);                               /* h1 size */
   --t-top: clamp(96px, 12.5svh, 128px);
-  /* the pack's top edge sits 0.45 x-height above the baseline of «хрустит.» (Alegreya: baseline .7855 em below the
-     top of a .9 line, x-height .452 em); pages.js refines it from the rendered font through --pk-adj */
-  --pk-top: calc(var(--t-top) + var(--F) * .582);
+  /* the pack's top edge sits 0.34 x-height above the baseline of «хрустит.»: it overlaps the word and never hides it
+     (Alegreya: baseline .7855 em below the top of a .9 line, x-height .452 em); pages.js refines it from the
+     rendered font through --pk-adj */
+  --pk-top: calc(var(--t-top) + var(--F) * .632);
+  /* clear lines for the spill, in the pack frame's own x: right of the CTA and left of the claims, each with 24 px
+     of air plus the overhang of a turned chip */
+  --cl: calc(var(--pad) + 244px - 50vw + var(--H) * .375);
+  --cr: calc(50vw - var(--pad) - 246px + var(--H) * .375);
   --pk-bottom: calc(var(--ph) * .07);
   --H: min(calc((var(--ph) - var(--pk-bottom) - var(--pk-top)) / (1 - var(--pk-it) - var(--pk-ib))), 60vw);
   position: relative; height: var(--ph); overflow: clip;
@@ -221,25 +228,36 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
   background: rgb(var(--ink-shade)); mix-blend-mode: multiply; opacity: var(--t-sh, .92);
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
-/* until the shadow pass carries the wall shadow (contract C2), the pack also throws its silhouette along the sun */
-.title__slot::before {
-  content: ""; position: absolute; z-index: 22; inset: 0; pointer-events: none;
-  background: rgb(var(--ink-shade)); mix-blend-mode: multiply; opacity: calc(var(--t-sh, 1) * .3 * (1 - var(--hs-wall, 0)));
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  translate: calc(var(--pack-cast-x) * var(--H)) calc(var(--pack-cast-y) * var(--H));
-  filter: blur(calc(var(--H) * .018));
+/* the static book's wall shadow: the pack's own silhouette thrown along the sun as one soft pool. The silhouette is
+   the mask of the inner element and the blur sits on the outer one (a filter runs before its own element's mask, so
+   blurring a masked box leaves the mask's edge hard: that was the grey slab). Off in the pinned book: ENGINE casts it. */
+.title__cast {
+  position: absolute; z-index: 22; inset: 0; pointer-events: none; opacity: 0;
+  mix-blend-mode: multiply; translate: calc(var(--pack-cast-x) * var(--H)) calc(var(--pack-cast-y) * var(--H));
+  filter: blur(calc(var(--H) * .05));
 }
+.title__cast i, .plate__cast i, .finale__cast i {
+  position: absolute; inset: 0;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.title__cast i, .finale__cast i { background: rgb(var(--ink-shade)); }
+.plate__cast i { background: rgb(var(--deep-rgb)); }
 .title__spill { position: absolute; inset: 0; pointer-events: none; }
 /* a chip: the span carries position and the sun shadow, the image inside carries the rotation.
    Positions are fractions of the pack frame, so the spill follows the pack at every size. */
-.chip { position: absolute; left: var(--x); top: var(--y); width: var(--w); }
+.chip { position: absolute; left: clamp(var(--xmin, -100vw), var(--x), var(--xmax, 100vw)); top: var(--y); width: var(--w); }
 .chip img { width: 100%; height: auto; rotate: var(--r, 0deg); }
-.chip--1 { --x: -31%; --y: 81%;   --w: 21%; --r: -14deg; }
+.chip--1 { --x: -31%; --y: 84%;   --w: 21%; --r: -14deg; }
 .chip--2 { --x: 93%;  --y: 83.5%; --w: 18%; --r: 20deg; }
 .chip--3 { --x: 4%;   --y: 85%;   --w: 15%; --r: 76deg; }
 .chip--4 { --x: 78%;  --y: 86.5%; --w: 16%; --r: -10deg; }
 .chip--5 { --x: 113%; --y: 86.5%; --w: 11%; --r: -62deg; }
 .chip--6 { --x: 101%; --y: 17%;   --w: 15%; --r: -20deg; }
+/* a chip never comes within 24 px of the CTA or of the stamp and its footnote: it tucks in toward the pack instead */
+.chip--1 { --xmin: var(--cl); }
+.chip--3 { --xmin: calc(var(--cl) + 6%); }
+.chip--2, .chip--5 { --xmax: calc(var(--cr) - var(--w)); }
+.chip--4 { --xmax: calc(var(--cr) - var(--w) - 2%); }
 .chip--back { z-index: 24; }
 .chip--lie, .chip--air { z-index: 32; }
 .chip--lie, .chip--back {
@@ -258,7 +276,14 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 .stamp__sun circle { fill: currentColor; }
 .stamp__sun path { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; }
 
-@media (min-width: 761px) and (max-width: 1180px) and (orientation: landscape) { .chip--1 { --x: -20%; --w: 18%; } }
+/* small laptops and landscape tablets (1024x768): the spill gathers at the pack's base, five chips, nothing near the type */
+@media (min-width: 761px) and (max-width: 1180px) and (orientation: landscape) {
+  .chip--1 { --x: -20%; --y: 84%; --w: 17%; }
+  .chip--2 { --x: 86%; --w: 15%; }
+  .chip--4 { --x: 74%; }
+  .chip--5 { display: none; }
+}
+@media (min-width: 761px) and (max-width: 900px) and (orientation: landscape) { .chip--4 { display: none; } }
 
 /* =====================================================================
    PAGES 1-4: four colour plates. One composition each; the static book shows it in flow, the pinned book stacks it.
@@ -293,6 +318,10 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 }
 .plate__name span { display: block; }
 .plate__line { margin: .3em 0 0; font: italic 500 var(--ls)/1.12 var(--serif); }
+/* name and line are as wide as their own words, not as the text column: ENGINE cuts the sun pool to these boxes, so the
+   rest of the wall keeps its leaf shade (right-aligned plates push them to the right edge) */
+.plate__name, .plate__line { width: fit-content; }
+.plate--watermelon :is(.plate__name, .plate__line), .plate--plum :is(.plate__name, .plate__line) { margin-left: auto; }
 .plate__line span { display: block; white-space: nowrap; }
 /* cream type sits in a pool of the wall's own deep shade */
 .plate[data-pool="shade"] .plate__text::before {
@@ -322,17 +351,16 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
   pointer-events: none;
 }
 .plate__pack { position: relative; z-index: 30; width: 100%; height: 100%; }
-.plate__cast {   /* static book: the pack's shadow on the wall, its own silhouette along the sun in the deep colour */
+.plate__cast {   /* static book: the pack's shadow on the wall, its own silhouette along the sun in the deep colour, a soft pool */
   position: absolute; z-index: 23; inset: 0;
-  background: rgb(var(--deep-rgb)); mix-blend-mode: multiply; opacity: .44;
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  mix-blend-mode: multiply; opacity: .3;
   translate: calc(var(--pack-cast-x) * var(--sun-len) * var(--sh)) calc(var(--pack-cast-y) * var(--sun-len) * var(--sh));
-  filter: blur(calc(var(--sh) * .03));
+  filter: blur(calc(var(--sh) * .055));
 }
-.plate__slot::after {   /* contact core at the base */
-  content: ""; position: absolute; z-index: 23; left: 20%; right: 18%; bottom: calc(var(--pk-ib) * 100% - 1.5%); height: 3.4%;
-  background: radial-gradient(closest-side, rgb(var(--deep-rgb) / .78), rgb(var(--deep-rgb) / .4) 55%, transparent);
-  mix-blend-mode: multiply;
+.plate__slot::after {   /* static book: the rendered floor pass of the front pose (contact core and a short pool), on a 1.6x overscan box */
+  content: ""; position: absolute; z-index: 23; inset: -30%; pointer-events: none;
+  background: rgb(var(--deep-rgb)); mix-blend-mode: multiply; opacity: .8;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
 
 /* a heap of the flavour's own chips, lying on the page, with its own photographed shadow in the deep colour */
@@ -370,7 +398,11 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 .plate--plum .plate__heap { right: 4.5vw; bottom: 3.5%; }
 
 /* ---------- the flavour switch ---------- */
-html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock slides in with the first plate */
+/* the sticky dock slides in with the first plate. flow-root: the dock's bottom margin stays inside, or .plates ends
+   16 px short and the clip cuts off the plum plate's bottom cream margin */
+html:not(.is-pinned) .plates { clip-path: inset(0); display: flow-root; }
+/* at the end of its track the dock rests inside the plum wall, clear of the cream margin (its shadow is never cut) */
+html:not(.is-pinned) .switch { margin-top: calc(-72px - var(--margin) - 6px); margin-bottom: calc(16px + var(--margin) + 6px); }
 .switch {
   position: sticky; bottom: calc(16px + var(--sb)); z-index: 48; width: max-content; margin: -72px auto 16px;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px;
@@ -433,10 +465,9 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 .finale__slot { position: absolute; left: 50%; top: -5.9%; height: 110.1%; aspect-ratio: 3 / 4; translate: -50% 0; pointer-events: none; }
 .finale__cast {
   position: absolute; z-index: 23; inset: 0; pointer-events: none;
-  background: rgb(var(--ink-shade)); mix-blend-mode: multiply; opacity: .3;
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  mix-blend-mode: multiply; opacity: .3;
   translate: calc(var(--pack-cast-x) * var(--pkh) * .55) calc(var(--pack-cast-y) * var(--pkh) * .55);
-  filter: blur(calc(var(--pkh) * .03));
+  filter: blur(calc(var(--pkh) * .028));
 }
 .finale__cell::after {
   content: ""; position: absolute; z-index: 23; left: 6%; right: 2%; bottom: .2%; height: 3.6%; pointer-events: none;
@@ -459,6 +490,9 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 }
 .foot__logo { width: 150px; height: auto; margin-right: auto; }
 .foot p { margin: 0; }
+/* the footnote never stands alone: the claim it belongs to sits right above it */
+.foot__legal { text-align: right; }
+.foot__claims { font-size: .75rem; margin-bottom: 4px; opacity: .92; }
 .foot__copy { opacity: .86; }
 .foot ::selection { background: var(--cream); color: var(--green); }
 
@@ -495,11 +529,13 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 .is-pinned .plate__name span { translate: 0 calc(var(--n) * 152%); opacity: var(--no, 0); }
 .is-pinned .plate__line span:first-child { translate: 0 calc(var(--l1) * 60%); opacity: var(--l1o); }
 .is-pinned .plate__line span:last-child { translate: 0 calc(var(--l2) * 60%); opacity: var(--l2o); }
-/* a print comes in from the edge it bleeds off (--bx, --by), swinging flat, and settles by a degree or two */
+/* a print comes in from the edge it bleeds off (--bx, --by), swinging flat, and settles by a degree or two.
+   Prints, heaps and packs are physical: they travel in from beyond the page edge at full opacity and never cross-fade
+   (--po and --ho are 1 on stage, 0 off stage). The travel is the print's own width plus a margin, so it starts unseen. */
 .is-pinned .plate__print {
   rotate: none; opacity: var(--po);
   transform: perspective(1400px)
-    translate3d(calc(var(--bx) * var(--pa-k) * 44vw), calc(var(--by) * var(--pa-k) * 26vh), 0)
+    translate3d(calc(var(--bx) * var(--pa-k) * (var(--pw) + 8vw)), calc(var(--by) * var(--pa-k) * 26vh), 0)
     rotateY(calc(var(--bx) * var(--pa-k) * -60deg))
     rotate(calc(var(--prot) + var(--pv) * var(--bx) * 1.8deg));
 }
@@ -507,7 +543,7 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 .plate--watermelon { --bx: -1; --by: -.5; }
 .plate--apricot { --bx: 1; --by: .6; }
 .plate--plum { --bx: -1; --by: -.5; }
-.is-pinned .plate__heap { translate: 0 calc(var(--hk) * 34vh); rotate: calc(var(--hv) * var(--bx) * 7deg); opacity: var(--ho); }
+.is-pinned .plate__heap { translate: 0 calc(var(--hk) * (var(--hw) * 1.05 + 12vh)); rotate: calc(var(--hv) * var(--bx) * 7deg); opacity: var(--ho); }
 
 /* title page leaving: --tx 0 (rest) -> 1 (gone), split into parts by pages.js */
 .is-pinned .title { pointer-events: none; }
@@ -518,7 +554,7 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 .is-pinned .title__copy, .is-pinned .title__claims { opacity: calc(1 - var(--t-copy, 0)); translate: 0 calc(var(--t-copy, 0) * -3vh); }
 .is-pinned .title__pack { opacity: var(--t-pack, 1); }
 /* once the canvas pack is live it brings its own cast shadow, and the wall canvas draws the shade pools */
-.is-pinned.fd-pack-ready .title__shadow, .is-pinned.fd-pack-ready .title__slot::before { display: none; }
+.is-pinned.fd-pack-ready .title__shadow, .is-pinned .title__cast { display: none; }
 .is-pinned .plate[data-pool="shade"] .plate__text::before { display: none; }
 .is-pinned .title__spill { opacity: calc(1 - var(--t-spill, 0)); }
 .is-pinned .chip { translate: calc(var(--t-spill, 0) * var(--fx, 0px)) calc(var(--t-spill, 0) * var(--fy, 0px)); }
@@ -531,7 +567,8 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 }
 .is-pinned .switch.is-on, .is-pinned .switch:focus-within { opacity: 1; pointer-events: auto; }
 
-/* last page: packs arrive (--a1..--a3: 1 -> 0, with overshoot), the heading rises, the rest fades up */
+/* last page: packs rise from below the stage (--a1..--a3: 1 -> 0, with overshoot) at full opacity, only their contact
+   shadow fades in as they land (--a1o..--a3o); the heading rises, the rest fades up */
 .is-pinned .finale { pointer-events: none; --a1: 1; --a2: 1; --a3: 1; --a1o: 0; --a2o: 0; --a3o: 0; --f-h: 1; --f-u: 0; --f-land: 0; --f-nudge: 0; }
 .is-pinned .finale.is-live :is(.finale__cell, .finale__shop) { pointer-events: auto; }
 .is-pinned .finale__h span { translate: 0 calc(var(--f-h) * 150%); }
@@ -539,21 +576,22 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 .is-pinned .finale__cell:nth-child(2) { --a: var(--a2); --ao: var(--a2o); }
 .is-pinned .finale__cell:nth-child(3) { --a: var(--a3); --ao: var(--a3o); }
 .is-pinned .finale__cell:nth-child(4) { --a: 0; --ao: 0; }
-.is-pinned .finale__cell :is(.finale__pack, .finale__cast) { translate: 0 calc(var(--a) * 30vh); }
-.is-pinned .finale__cell .finale__pack { opacity: var(--ao); }
-.is-pinned .finale__cell .finale__cast { opacity: calc(var(--ao) * .3); translate: calc(var(--pack-cast-x) * var(--pkh) * .55) calc(var(--pack-cast-y) * var(--pkh) * .55 + var(--a) * 30vh); }
+.is-pinned .finale__cell :is(.finale__pack, .finale__cast) { translate: 0 calc(var(--a) * 100vh); }
+.is-pinned .finale__cell .finale__cast { translate: calc(var(--pack-cast-x) * var(--pkh) * .55) calc(var(--pack-cast-y) * var(--pkh) * .55 + var(--a) * 100vh); }
 .is-pinned .finale__cell::after { opacity: var(--ao); }
 .is-pinned .finale__cell:nth-child(3) .finale__pack { rotate: calc(var(--f-nudge) * 2deg); transform-origin: 50% 100%; }
 /* the plum cell: the canvas pack is the pack; its ground shadow appears when it lands */
+.is-pinned .finale__cell:nth-child(4) .finale__pack { opacity: 0; }
 .is-pinned .finale__cell:nth-child(4) .finale__cast { opacity: calc(var(--f-land) * .3); }
 .is-pinned .finale__cell:nth-child(4)::after { opacity: var(--f-land); }
 .is-pinned .finale__under { opacity: var(--f-u); translate: 0 calc((1 - var(--f-u)) * 2.4vh); }
 .is-pinned .finale :is(.finale__cell, .shop):focus-visible { pointer-events: auto; }
 
 /* =====================================================================
-   PHONES (and portrait tablets, in a column of at most 560 px)
+   PHONES (and portrait tablets, in a column of at most 560 px). Not a phone lying on its side (height up to 520 px):
+   that is the landscape book below, whatever its width.
    ===================================================================== */
-@media (max-width: 760px), (orientation: portrait) and (max-width: 1024px) {
+@media (max-width: 760px) and (min-height: 521px), (max-width: 760px) and (orientation: portrait), (orientation: portrait) and (max-width: 1024px) {
   :root { --pad: 18px; --margin: 7px; }
   body { font-size: 1rem; }
   .top { padding: calc(14px + var(--st)) 16px 0; }
@@ -580,8 +618,8 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
   .title__w { display: block; }
   .title__stage {
     position: relative; left: auto; top: auto; flex: none;
-    /* pack top = 0.45 x-height above the baseline of the last line (.0945 em above the bottom of a .86 line) */
-    margin-top: calc(var(--F) * -.298 - var(--H) * var(--pk-it) + var(--pk-adj, 0px));
+    /* pack top = 0.34 x-height above the baseline of the last line (.0945 em above the bottom of a .86 line) */
+    margin-top: calc(var(--F) * -.248 - var(--H) * var(--pk-it) + var(--pk-adj, 0px));
   }
   .title__copy { position: relative; left: auto; bottom: auto; width: 100%; max-width: 380px; margin-top: auto; padding-top: 4px; text-align: center; }
   .title__lead { font-size: 1.25rem; line-height: 1.2; margin-bottom: 10px; }
@@ -589,13 +627,14 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
   .title__claims { position: relative; right: auto; bottom: auto; width: 100%; margin-top: auto; padding-top: 10px; }
   .title__claims .stamp { display: none; }
   .title__claims .claims--strip { display: block; margin-inline: -14px; font-size: clamp(.75rem, calc(var(--m) * 3.2), .8125rem); letter-spacing: -.012em; text-transform: none; white-space: nowrap; }
-  .title__claims .claims--strip span + span::before { margin: 0 .26em 0 .06em; }
+  .title__claims .claims--strip span:not(:last-child)::after { margin: 0 .06em 0 .26em; }
   .chip--1 { --x: -5%;  --y: 82%;   --w: 19%; }
   .chip--2 { --x: 89%;  --y: 83.5%; --w: 15%; }
   .chip--3 { --x: 9%;   --y: 86%;   --w: 13%; }
   .chip--4 { --x: 77%;  --y: 87.5%; --w: 14%; }
   .chip--5 { display: none; }
   .chip--6 { --x: 87%;  --y: 21%;   --w: 14%; }
+  .chip { --xmin: -100vw; --xmax: 100vw; }
   .title__claims .note { margin-top: 3px; font-size: .75rem; }
 
   /* plates */
@@ -635,6 +674,7 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
   .switch__btn { padding: 0 4px; gap: 6px; font-size: .875rem; }
   .switch__btn::before { width: 8px; height: 8px; }
   .is-pinned .switch { left: 12px; right: 12px; margin-inline: auto; translate: none; bottom: calc(12px + var(--sb)); }
+  html:not(.is-pinned) .switch { margin-top: calc(-66px - var(--margin) - 6px); margin-bottom: calc(12px + var(--margin) + 6px); }
 
   /* last page: heading, 2 x 2 packs (the front row overlaps the back row), reassurance, footnote, shops */
   .finale {
@@ -650,7 +690,9 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
   .finale__cell:nth-child(n+3) { margin-top: calc(var(--rowoff) - var(--pkh)); }
   .finale__cell:nth-child(n+3) :is(.finale__pack, .finale__cast) { z-index: 28; }
   .finale__under { margin-top: auto; padding-top: 8px; width: 100%; max-width: 420px; }
-  .finale__claims { font-size: .75rem; letter-spacing: .03em; text-wrap: balance; }
+  /* two composed lines: «Только фрукт · Без добавления сахара*» / «Без консервантов · 50 г» */
+  .finale__claims { font-size: .75rem; letter-spacing: .03em; }
+  .finale__claims span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }
   .finale__note { margin-top: 2px; font-size: .75rem; }
   .finale__shop { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-top: 8px; }
   .finale__shop .shop { min-height: 46px; padding: 0 12px; }
@@ -658,10 +700,13 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 
   .foot { flex-direction: column; align-items: flex-start; gap: 10px; padding: 32px 20px calc(36px + var(--sb)); }
   .foot__logo { width: 120px; margin-bottom: 6px; }
+  .foot__legal { text-align: left; }
+  .foot__claims { letter-spacing: .03em; }
+  .foot__claims span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }
 }
 
 /* short phones: tighter title and finale so nothing is hidden */
-@media (max-width: 760px) and (max-height: 700px) {
+@media (max-width: 760px) and (max-height: 700px) and (min-height: 521px), (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
   .title { padding-top: calc(64px + var(--st)); --H: clamp(45svh, calc(100svh - 338px - var(--st) - var(--sb)), calc(var(--m) * 118)); }
   .title__lead { font-size: 1.125rem; margin-bottom: 8px; }
   .title__claims { padding-top: 8px; }
@@ -690,10 +735,14 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
   .top__logo img { height: 40px; }
   .ui { top: 12px; }
   .sheet { top: 64px; }
-  .title { --ph: max(100svh, 340px); --F: min(9.6vw, 24svh); --t-top: 56px; --pk-bottom: 14px; --pk-top: calc(var(--t-top) + var(--F) * .582); }
+  .title { --ph: max(100svh, 340px); --F: min(9.6vw, 24svh); --t-top: 56px; --pk-bottom: 14px; --pk-top: calc(var(--t-top) + var(--F) * .632); }
   .title::before { background: radial-gradient(34% 60% at 30% 64%, rgb(255 226 150 / .55), transparent 72%); }
   .title__h { text-align: left; left: var(--pad); }
   .title__stage { left: calc(30% - var(--H) * .375); }
+  .chip { --xmin: -100vw; --xmax: 100vw; }                 /* the copy stands right of the pack here: no clear lines */
+  .chip--2 { --x: 76%; --w: 15%; }
+  .chip--4, .chip--5 { display: none; }
+  @media (max-width: 800px) { .chip--2 { display: none; } }
   .title__copy { left: auto; right: calc(var(--pad) + 200px); bottom: 26px; width: min(30vw, 300px); }
   .title__lead { font-size: 1.125rem; margin-bottom: 10px; }
   .title__cta { min-height: 44px; }
@@ -702,6 +751,18 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
   .stamp__text { font-size: 16.5px; }
   .stamp__ring--in { display: none; }
   .title__claims .note { font-size: .75rem; }
+  /* small phones on their side (640-720 px wide): the pack moves left, the copy and the stamp close up */
+  @media (max-width: 720px) {
+    .title__stage { left: calc(22% - var(--H) * .375); }
+    .title__h { font-size: min(9.6vw, 22svh); }
+    .title__copy { right: calc(var(--pad) + 172px); width: min(31vw, 230px); }
+    .title__lead { font-size: 1rem; }
+    .title__claims { width: 160px; bottom: 14px; }
+    .stamp { width: 112px; height: 112px; }
+    .stamp__text { font-size: 17.5px; }
+    .sound { width: 44px; padding: 0; justify-content: center; }
+    .sound__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
 
   .plate, .plate--melon, .plate--watermelon, .plate--apricot, .plate--plum {
     --ph: max(100svh, 340px); --ns: min(11vw, 26svh); --ls: 1.75rem; --sh: 92svh; --sx: 24%; --sbm: 2%;
@@ -727,6 +788,7 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
   .finale__row { margin-top: 4px; }
   .finale__under { margin-top: 8px; display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 2px 24px; text-align: left; }
   .finale__claims, .finale__note { grid-column: 1; font-size: .75rem; }
+  .finale__claims span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }     /* two composed lines, no dangling dot */
   .finale__shop { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; flex-wrap: nowrap; gap: 8px; }
   .finale__shop .shop { min-height: 44px; padding: 0 16px; font-size: .9375rem; }
 }
@@ -742,8 +804,38 @@ html:not(.is-pinned) .plates { clip-path: inset(0); }      /* the sticky dock sl
 /* ---------- integration ---------- */
 /* the hero shadow pass comes on a 1.6x overscan canvas (FD_ASSETS.hero.shadowBox); the same numbers for the no-JS page */
 .title { --hs-ox: .3; --hs-oy: .3; --hs-sw: 1.6; --hs-sh: 1.6; --hs-wall: 1; }
-/* static book: the rendered wall shadow is a soft pool, not a second grey pack */
-.is-static .title__shadow, html:not(.js) .title__shadow { opacity: .6; filter: blur(calc(var(--H) * .014)); }
+/* static book and no-JS page: no grey pack-shaped slab on the wall. The title uses the floor-only pass (index.html),
+   and the wall shadow is the pack's silhouette as one soft pool along the sun (.title__cast). */
+.is-static .title__shadow, html:not(.js) .title__shadow {
+  opacity: .8;
+}
+.is-static .title__cast, html:not(.js) .title__cast { opacity: .28; }
+/* static book and no-JS page: the title page ends on the same flat cream as the next plate's margin. Its paper, the sun
+   pool, the gutter shade and every shadow lying on it (pack, floor pass, leaf light) fade into that cream before the
+   page's bottom edge, so no shadow is cut by the edge and no seam shows. Under the pack, the chips and the type. */
+.is-static .title::after, html:not(.js) .title::after {
+  content: ""; position: absolute; z-index: 23; left: 0; right: 0; bottom: 0; height: clamp(52px, 8.5%, 80px); pointer-events: none;
+  background: linear-gradient(rgb(255 246 224 / 0), rgb(255 246 224 / .16) 24%, rgb(255 246 224 / .55) 52%, rgb(255 246 224 / .9) 78%, var(--cream) 94%);
+}
+/* and the pack stands higher on that page, so its floor shadow ends on the paper, well above the edge (in the pinned
+   book the page edge is the screen edge, and the pack stands lower) */
+@media (min-width: 761px) and (min-height: 521px) and (orientation: landscape) {
+  .is-static .title, html:not(.js) .title { --pk-bottom: calc(var(--ph) * .125); }
+}
+/* the last page meets the plum plate's cream margin the same way */
+.is-static .finale::before, html:not(.js) .finale::before {
+  content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: clamp(60px, 9%, 96px); pointer-events: none;
+  background: linear-gradient(var(--cream) 10%, rgb(255 246 224 / .62) 50%, rgb(255 246 224 / 0));
+}
+/* static book: cream pages meet on cream, so their leaf light fades out toward the shared edge (no straight seam) */
+.is-static .title > .fd-light {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+  mask-image: linear-gradient(180deg, #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+}
+.is-static .finale > .fd-light {
+  -webkit-mask-image: linear-gradient(180deg, transparent 4px, #000 clamp(80px, 15%, 170px), #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+  mask-image: linear-gradient(180deg, transparent 4px, #000 clamp(80px, 15%, 170px), #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+}
 /* below the book the sound toggle steps aside (the buy pill stays reachable) */
 .sound { transition: background-color .2s ease, opacity .25s ease, visibility 0s; }
 .ui.is-info .sound { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s .25s; }
