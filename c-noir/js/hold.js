@@ -26,7 +26,7 @@ export async function init(stage, FD, onReady) {
   gltf.scene.position.y = -.1; pivot.add(gltf.scene); scene.add(pivot);
   const mats = {};
   gltf.scene.traverse(o => { if (o.isMesh) mats[o.material.name] = o.material; });
-  const tl = new THREE.TextureLoader(); let loaded = 'melon', want = FD.flavor;
+  const tl = new THREE.TextureLoader(); let loaded = '', want = FD.flavor;   // always dress the model from a/3d/{flavor}_{side}.webp (the legal-patched art), never from the art embedded in the GLB
   async function setFlavor(id) {
     want = id; const c = glow(id); targetCol.copy(c);
     if (id === loaded) return;
@@ -49,7 +49,7 @@ export async function init(stage, FD, onReady) {
   size(); new ResizeObserver(size).observe(stage);
 
   // drag with inertia; idle = slow turn
-  let ry = -.5, rx = .05, vy = 0, drag = false, lx = 0, ly = 0, idle = 1, visible = true;
+  let ry = -.5, rx = .05, vy = 0, drag = false, lx = 0, ly = 0, idle = 1, visible = false, running = false;
   cv.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); idle = 0; });
   cv.addEventListener('pointermove', e => {
     if (!drag) return;
@@ -58,11 +58,12 @@ export async function init(stage, FD, onReady) {
   });
   const up = () => { drag = false; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) requestAnimationFrame(loop); }).observe(stage);
+  const start = () => { if (visible && !running) { running = true; requestAnimationFrame(loop); } };   // exactly one loop
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; start(); }).observe(stage);
 
   let last = 0;
   function loop(t) {
-    if (!visible) return;
+    if (!visible) { running = false; return; }
     const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
     if (!drag) { ry += vy; vy *= .94; idle = Math.min(1, idle + dt * .25); ry += dt * .28 * idle * idle; rx += (0.05 - rx) * dt * 1.5; }
     pivot.rotation.set(rx, ry, Math.sin(t / 1900) * .035);
@@ -71,6 +72,5 @@ export async function init(stage, FD, onReady) {
     renderer.render(scene, cam);
     requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
   onReady();
 }
