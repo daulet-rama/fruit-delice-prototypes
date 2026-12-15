@@ -1,0 +1,110 @@
+/* Fruit Delice — «Лето хрустит» (a-leto-pro) — ENGINE layers. Loaded after style.css.
+   z ladder inside the stage: light + wall canvas (-1, under everything) · content 21-39 · cast shadow 29 · pack 30 · thrown chips 31 · pack-hit 32. */
+
+/* ---------- pin: a tall wrapper, the stage sticks inside it ---------- */
+.fd-pinwrap { position: relative; }
+.is-pinned .fd-stage {
+  position: sticky; top: 0;
+  height: 100vh; height: 100lvh;
+  overflow: hidden; isolation: isolate;
+}
+
+/* ---------- light: wall canvas + one multiply group (two depths) + sunflecks ---------- */
+.fd-light {
+  position: absolute; inset: 0; z-index: -1;
+  overflow: hidden; pointer-events: none; contain: strict;
+  --fd-shade: rgb(143 135 171);
+  --px: 50%; --py: 40%; --prx: 30vw; --pry: 22vh; --pk: 1; --fk: 1;
+  --px2: 0px; --py2: 0px; --prx2: 1px; --pry2: 1px; --pk2: 1; --px3: 0px; --py3: 0px; --prx3: 1px; --pry3: 1px; --pk3: 1;
+}
+.fd-host { isolation: isolate; }
+.fd-host--rel { position: relative; }
+.fd-wall { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.fd-shade {
+  position: absolute; inset: 0;
+  mix-blend-mode: multiply;
+  /* sun pools: soft holes where the page's type sits (--pk = what is left of the shade there). The first is the page's
+     name or heading; two more serve the small type of the paper pages (lead, stamp, claims). Masks intersect. */
+  --hole1: radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--pk)) 0, rgb(0 0 0 / var(--pk)) 66%, #000 100%);
+  --hole2: radial-gradient(ellipse var(--prx2) var(--pry2) at var(--px2) var(--py2), rgb(0 0 0 / var(--pk2)) 0, rgb(0 0 0 / var(--pk2)) 66%, #000 100%);
+  --hole3: radial-gradient(ellipse var(--prx3) var(--pry3) at var(--px3) var(--py3), rgb(0 0 0 / var(--pk3)) 0, rgb(0 0 0 / var(--pk3)) 66%, #000 100%);
+  -webkit-mask-image: var(--hole1), var(--hole2), var(--hole3); mask-image: var(--hole1), var(--hole2), var(--hole3);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.fd-layer {
+  position: absolute; inset: -12%;
+  --m: linear-gradient(transparent, transparent);
+  -webkit-mask-image: var(--m); mask-image: var(--m);
+  -webkit-mask-size: cover; mask-size: cover;
+  -webkit-mask-position: 50% 50%; mask-position: 50% 50%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  transform-origin: 6% 4%;                 /* the branch hangs in from the sun corner */
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.fd-far, .fd-near { background-color: var(--fd-shade); }
+.fd-flecks, .fd-kindle { position: absolute; inset: 0; }
+/* shade pool: no flecks behind cream type (--fk = what is left of them there) */
+.fd-flecks {
+  -webkit-mask-image: radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--fk)) 0, rgb(0 0 0 / var(--fk)) 60%, #000 100%);
+          mask-image: radial-gradient(ellipse var(--prx) var(--pry) at var(--px) var(--py), rgb(0 0 0 / var(--fk)) 0, rgb(0 0 0 / var(--fk)) 60%, #000 100%);
+}
+.fd-kindle { opacity: 0; }
+/* intro: the leaves settle in from the sun corner */
+.is-pinned .fd-shade, .is-pinned .fd-flecks {
+  translate: calc((1 - var(--leaf-in, 1)) * -3vw) calc((1 - var(--leaf-in, 1)) * -2vh);
+}
+.is-pinned .fd-flecks { opacity: var(--leaf-in, 1); }
+
+/* ---------- the one pack + its cast shadow ---------- */
+.fd-turn, .fd-cast, .fd-chips, .pack-hit { position: absolute; left: 0; top: 0; }
+.fd-turn { z-index: 30; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.fd-pack { display: block; width: 100%; height: 100%; }
+.fd-cast { z-index: 29; transform-origin: 0 0; pointer-events: none; mix-blend-mode: multiply; will-change: transform; }
+.fd-chips { z-index: 31; inset: 0; pointer-events: none; overflow: hidden; }
+.fd-chip, .fd-chip__sh { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.fd-chip { height: auto; }
+.fd-chip__sh { border-radius: 50%; mix-blend-mode: multiply; -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent); mask-image: radial-gradient(closest-side, #000 30%, transparent); }
+
+.pack-hit {
+  z-index: 32; padding: 0; border: 0; background: transparent; border-radius: 18px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  visibility: hidden;
+}
+.pack-hit.is-on { visibility: visible; }
+.pack-hit:focus-visible { outline: 3px solid #1E4602; outline-offset: -6px; box-shadow: inset 0 0 0 3px #FFF6E0; }
+
+/* the canvas pack replaces the still images in the slots of the pinned book (they stay as the static book's packs) */
+.is-pinned.fd-pack-ready .title__slot img,
+.is-pinned.fd-pack-ready .plate__slot img,
+.is-pinned.fd-pack-ready .finale__slot[data-f="plum"] img { visibility: hidden; }
+.is-static .fd-turn, .is-static .fd-cast, .is-static .fd-chips, .is-static .pack-hit, .is-static .fd-wall { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-layer { will-change: auto; }
+}
+
+/* the cream page margin of a colour plate lies over the leaf light (the wall canvas paints the same margin under it) */
+.fd-frame { position: absolute; inset: 0; border: var(--fd-margin, 12px) solid #FFF6E0; opacity: 0; }
+
+/* fallback light maps (one dense leaf photo, ~45 % each): the branch fades out from the sun corner, the canopy from the
+   opposite one, so the page opens up. The simulated maps (C5) carry their own layout and skip this. */
+.fd-light--fallback .fd-near {
+  -webkit-mask-image: var(--m), linear-gradient(128deg, #000 24%, transparent 56%); mask-image: var(--m), linear-gradient(128deg, #000 24%, transparent 56%);
+  -webkit-mask-size: cover, 100% 100%; mask-size: cover, 100% 100%;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.fd-light--fallback .fd-far {
+  -webkit-mask-image: var(--m), linear-gradient(308deg, #000 22%, transparent 54%); mask-image: var(--m), linear-gradient(308deg, #000 22%, transparent 54%);
+  -webkit-mask-size: cover, 100% 100%; mask-size: cover, 100% 100%;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+
+/* the book's last page hands over to the normal-flow pages below: the leaf light fades into the paper at the stage's bottom edge */
+.is-pinned .fd-light::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16vh; pointer-events: none;
+  background: linear-gradient(rgb(255 246 224 / 0), #FFF6E0 92%);
+  opacity: 0; transition: opacity .35s linear;
+}
+.is-pinned[data-page="5"] .fd-light::after { opacity: var(--fd-foot, 0); }

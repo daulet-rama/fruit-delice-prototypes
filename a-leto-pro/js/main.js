@@ -1,0 +1,1340 @@
+/* Fruit Delice — «Лето хрустит» (a-leto-pro) — ENGINE: the pinned picture book.
+   One sun, one pack, one book: the wall canvas (plate, margin, gutter, pools, flood), the leaf light (two depths + flecks),
+   the turning pack with its cast shadow, snap, time-based cuts, intro, idle, lean, crunch.
+   The DOM choreography of names, lines, prints, heaps and the finale lives in js/pages.js and listens to window.FDBook. */
+(() => {
+  'use strict';
+
+  /* ===== CONFIG: book constants (the judge kit reads them here). Buy links live in js/config.js (window.FD_CONFIG). ===== */
+  const CONFIG = {
+    // timeline in page units: the title page turns into spread 1 at E0, every spread lasts D (edge-on to edge-on), the last page FIN
+    E0: 0.40, D: 1.40, FIN: 1.00,
+    E: [0.40, 1.80, 3.20, 4.60, 6.00],                 // edge-on moments = flood emitters
+    REST: [0, 1.10, 2.50, 3.90, 5.30, 6.85],           // title, Дыня, Арбуз, Абрикос, Слива, last page
+    U: 7.00,
+    FLOOD: { lead: 0.04, len: 0.35 },                  // flood i runs E[i]-lead .. E[i]-lead+len
+    unit: { desktop: 0.74, phone: 0.62 },              // scroll length of one unit, in viewport heights
+    flavors: ['melon', 'watermelon', 'apricot', 'plum'],
+    cream: '#FFF6E0',
+    // one sun for every shadow: screen_vector = where shadows fall (+x right, +y down); pack offset/blur in pack heights
+    sun: { vector: [0.80, 0.60], packOffset: [0.09, 0.05], packBlur: 0.012, heroDeg: 20, landDeg: 15,
+           h: { lie: 4, heap: 6, print: 9, pack: 0.12, air: 36 } },
+    // light per page: wall, shade (multiply ink), group opacity, fleck colour + strength, near-map species, text pool, ink, deep
+    light: [
+      { id: 'paper',      wall: '#FFF6E0', shade: '#8F87AB', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0 },
+      { id: 'melon',      wall: '#F2A622', shade: '#A45500', o: 0.80, fleck: '#FFF2C9', fo: 0.80, near: 'near_melon',      pool: 'sun',   ink: '#1E4602', deep: '#A45500', lift: 0.10 },
+      { id: 'watermelon', wall: '#E3342C', shade: '#9E0608', o: 0.82, fleck: '#FFF4E6', fo: 0.70, near: 'near_watermelon', pool: 'shade', ink: '#FFF6E0', deep: '#9E0608', lift: 0.0, far: 0.32 },
+      { id: 'apricot',    wall: '#F07423', shade: '#A82E00', o: 0.80, fleck: '#FFD9A0', fo: 0.85, near: 'near_apricot',    pool: 'sun',   ink: '#143404', deep: '#A82E00', lift: 0.22 },
+      { id: 'plum',       wall: '#7B3279', shade: '#45103F', o: 0.84, fleck: '#FFD3B0', fo: 0.62, near: 'near_plum',       pool: 'shade', ink: '#FFF6E0', deep: '#45103F', lift: 0.0, poolA: 0.2, far: 0.18 },
+      { id: 'paper',      wall: '#FFF6E0', shade: '#8F87AB', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0 }
+    ],
+    farOpacity: 0.55,                                  // the soft canopy; the two dark plates carry a lighter one (`far`), so shade stays under 38 % of the page
+    shadePool: 0.52,                                   // alpha of the deep pool behind cream type
+    spine: ['l', 'l', 'r', 'l', 'r', 'r'],             // recto pages have the spine on the left, verso on the right
+    gutter: { w: 0.07, a: 0.12 },
+    cutMs: 850, snap: { idle: 90, min: 0.35, max: 0.7, back: 0.12 },
+    introMs: 1500
+  };
+
+  const A = window.FD_ASSETS || {};
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const easeOut3 = t => 1 - Math.pow(1 - t, 3);
+  const easeIn3 = t => t * t * t;
+  const easeIn2 = t => t * t;
+  const easeInOut = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const backOut = (t, s = 1.4) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+  const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const mix = (a, b, k) => { const x = hex(a), y = hex(b); return [0, 1, 2].map(i => Math.round(lerp(x[i], y[i], k))); };
+  const rgb = (c, a) => a == null ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const toHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+
+  const root = document.documentElement;
+  const Q = new URLSearchParams(location.search);
+  const DEBUG = {
+    u: Q.has('u') && isFinite(parseFloat(Q.get('u'))) ? parseFloat(Q.get('u')) : null,
+    nosnap: Q.has('nosnap'),
+    static: Q.has('static'),
+    intro: Q.has('intro') ? parseFloat(Q.get('intro')) : null     // 0 = skip, 1 = force, 0<x<1 = freeze the intro at x
+  };
+  const FROZEN = DEBUG.u != null;
+  const { E0, D, FIN, E, REST, U } = CONFIG;
+  const N = 4;
+  const L = CONFIG.light;
+
+  /* ---- the measured sun (assets may refine it) ---- */
+  const SUN = (() => {
+    const s = A.sun || A.SUN || {};
+    const v = s.screen_vector || s.vector || CONFIG.sun.vector;
+    const len = Math.hypot(v[0], v[1]) || 1;
+    const ps = s.pack_shadow || {};
+    const hero = (A.hero && typeof A.hero === 'object' ? A.hero : null) || s.hero || {};
+    const land = s.land || {};
+    return {
+      x: v[0] / len, y: v[1] / len,
+      packOffset: ps.offset || CONFIG.sun.packOffset, packBlur: ps.blur || CONFIG.sun.packBlur,
+      heroDeg: Math.round((isFinite(hero.deg) ? hero.deg : CONFIG.sun.heroDeg) / 5) * 5,   // a rest pose is always one whole frame: no ghosting on the label
+      landDeg: Math.round((isFinite(land.deg) ? land.deg : CONFIG.sun.landDeg) / 5) * 5,
+      h: CONFIG.sun.h
+    };
+  })();
+  // shadow of an object `height` px above the page: offset along the sun vector, blur ~0.6 x distance
+  const shadowFor = height => ({ x: SUN.x * height, y: SUN.y * height, blur: height * 0.6 });
+  root.style.setProperty('--sun-x', SUN.x.toFixed(3));
+  root.style.setProperty('--sun-y', SUN.y.toFixed(3));
+
+  /* ---- layout families ---- */
+  const mqPhone = matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)');
+  const mqLand = matchMedia('(orientation: landscape) and (max-height: 520px)');
+  const mqReduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const mqFine = matchMedia('(pointer: fine)');
+  const conn = navigator.connection || {};
+  const SLOW = !!conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType || '');
+  const family = () => {
+    if (DEBUG.static || mqReduced.matches || mqLand.matches || !window.gsap || (window.FD_BOOT && window.FD_BOOT.failed)) return 'static';
+    return mqPhone.matches ? 'pinned-phone' : 'pinned-desktop';
+  };
+
+  /* ---- shared book state + the public contract ---- */
+  const subs = new Set();
+  const book = { u: FROZEN ? clamp(DEBUG.u, 0, U) : 0, page: 0, mode: 'static', cut: null, intro: 1 };
+  const pageOf = u => { let p = 0; for (let i = 0; i < 5; i++) if (u >= E[i]) p = i + 1; return p; };
+  const flavorOf = p => (p >= 1 && p <= 4 ? CONFIG.flavors[p - 1] : null);
+  const stateAt = (u, page = pageOf(u)) => {
+    const spread = page >= 1 && page <= 4 ? page - 1 : -1;
+    return { page, flavor: flavorOf(page), spread, t: spread >= 0 ? (u - E[spread]) / D : (u < E0 ? u / E0 - 1 : 1 + (u - E[4]) / FIN),
+             tf: u - E[4], cut: !!book.cut, intro: book.intro };
+  };
+  let readyDone;
+  const impl = { jumpTo: () => Promise.resolve(), slotRect: () => null, refresh: () => {} };
+  const FDBook = {
+    get u() { return book.u; },
+    get page() { return book.page; },
+    get flavor() { return flavorOf(book.page); },
+    get mode() { return book.mode; },
+    E, D, FIN, REST, U, E0, CONFIG, SUN, shadowFor,
+    onUpdate(fn) {
+      subs.add(fn);
+      try { fn(book.pu != null ? book.pu : book.u, stateAt(book.pu != null ? book.pu : book.u, book.page)); } catch (e) { console.error(e); }
+      return () => subs.delete(fn);
+    },
+    jumpTo: t => impl.jumpTo(t),
+    slotRect: p => impl.slotRect(p),
+    refresh: () => impl.refresh(),
+    ready: new Promise(r => { readyDone = r; })
+  };
+  window.FDBook = FDBook;
+  const emit = (u, page) => { book.pu = u; const s = stateAt(u, page); subs.forEach(fn => { try { fn(u, s); } catch (e) { console.error(e); } }); };
+  const themeMeta = () => $('meta[name="theme-color"]');
+  let stableTimer = 0;
+  const setPage = p => {
+    if (p === book.page && root.dataset.page === String(p)) return;
+    book.page = p;
+    // the page the reader has settled on (a resize may scroll the book for a frame or two before the family changes)
+    clearTimeout(stableTimer); stableTimer = setTimeout(() => { book.stable = p; }, 600);
+    root.dataset.page = String(p);
+    root.dataset.flavor = flavorOf(p) || '';
+    const tm = themeMeta(); if (tm) tm.setAttribute('content', L[p].wall);
+    document.dispatchEvent(new CustomEvent('fd:page', { detail: { page: p, flavor: flavorOf(p) } }));
+  };
+  const setMode = m => {
+    book.mode = m;
+    root.dataset.mode = m;
+    root.classList.toggle('is-pinned', m !== 'static');
+    root.classList.toggle('is-static', m === 'static');
+    root.classList.toggle('pin', m !== 'static');           // legacy hooks of the first-paint script
+    root.classList.toggle('pin-ready', m !== 'static');
+    document.dispatchEvent(new CustomEvent('fd:mode', { detail: { mode: m } }));
+  };
+
+  /* ===== page elements (PAGES markup; the old prototype names are accepted as a fallback) ===== */
+  const els = () => {
+    const stage = $('[data-book-stage]') || $('.book__stage') || $('.book');
+    const plates = [1, 2, 3, 4].map(i => $(`.plate[data-page="${i}"]`) || $$('.scene')[i - 1] || null);
+    const title = $('.title') || $('.hero');
+    const finale = $('.finale') || $('.close');
+    return {
+      stage, title, finale, plates,
+      sections: [title, ...plates, finale],
+      slots: [
+        $('.title__slot') || $('.hero__pouch'),
+        ...plates.map(p => p && ($('.plate__slot', p) || $('.scene__pouch', p))),
+        $('.finale__slot[data-f="plum"]')
+      ],
+      text: [
+        title && ($('h1', title)),
+        ...plates.map(p => p && ($('.plate__text', p) || [$('.plate__name', p) || $('.scene__name', p), $('.plate__line', p) || $('.scene__line', p)].filter(Boolean))),
+        finale && ($('h2', finale))
+      ],
+      // more green type on the paper pages: each gets its own pool of sun (R4b)
+      extra: [
+        title ? [$('.title__copy', title), $('.title__claims', title)] : [],
+        [], [], [], [],
+        finale ? [$('.finale__under', finale)] : []
+      ]
+    };
+  };
+
+  /* =====================================================================
+     LIGHT: one multiply group with two depths (near = crisp species branch, far = soft canopy) + sunflecks.
+     Used by the pinned stage (drifting) and by every page of the static book (still).
+     ===================================================================== */
+  const PHONE_ASSET = () => mqPhone.matches;
+  const maskCache = {};
+  // light maps: RGBA webp, alpha = density. Until the build ships them, derive all three from the old leaf photo.
+  const lightSrc = name => {
+    const m = PHONE_ASSET();
+    const Lt = A.light;
+    if (Lt) {
+      const nm = name.replace(/^near_/, '');
+      const v = (name.startsWith('near_') && Lt.near && Lt.near[nm]) || Lt[name] || (Lt.maps && Lt.maps[name]);
+      if (typeof v === 'string') return v;
+      if (v && typeof v === 'object') return (m && (v.src_m || v.m || v.phone)) || v.src || v.d || v.desktop || null;
+      const names = Array.isArray(Lt) ? Lt : Lt.names;
+      if (Array.isArray(names) && names.includes(name)) return `${Lt.dir || 'a/light'}/${name}${m ? '_m' : ''}.webp`;
+    }
+    return null;
+  };
+  const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  const canvasURL = cv => new Promise(res => cv.toBlob(b => res(b ? URL.createObjectURL(b) : cv.toDataURL()), 'image/png'));
+  const fallbackMask = kind => {
+    if (maskCache[kind]) return maskCache[kind];
+    const W0 = PHONE_ASSET() ? 900 : 1600, H0 = PHONE_ASSET() ? 1600 : 900;
+    const cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
+    const c = cv.getContext('2d');
+    if (kind === 'fleck') {
+      // pinhole ellipses along the sun azimuth, gathered toward the edges (the centre stays open for type)
+      let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const ang = Math.atan2(SUN.y, SUN.x);
+      for (let i = 0; i < 34; i++) {
+        let x, y, tries = 0;
+        do { x = rnd(); y = rnd(); tries++; } while (tries < 20 && Math.abs(x - 0.5) < 0.27 && Math.abs(y - 0.5) < 0.27);
+        const r = (10 + rnd() * 30) * W0 / 1600 * (PHONE_ASSET() ? 1.6 : 1);
+        c.save(); c.translate(x * W0, y * H0); c.rotate(ang); c.scale(1.4, 1);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.95)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore();
+      }
+      return (maskCache[kind] = canvasURL(cv));
+    }
+    const far = kind === 'far';
+    return (maskCache[kind] = loadImg(PHONE_ASSET() ? 'a/leaf_m.webp' : 'a/leaf.webp').then(im => {
+      const k = far ? 1.7 : 1.0;
+      c.save();
+      if (far) { c.translate(W0, H0); c.scale(-1, -1); try { c.filter = `blur(${Math.round(W0 / 110)}px)`; } catch (e) {} }
+      const sc = Math.max(W0 / im.width, H0 / im.height) * k;
+      c.drawImage(im, (W0 - im.width * sc) / 2, (H0 - im.height * sc) / 2, im.width * sc, im.height * sc);
+      c.restore();
+      const d = c.getImageData(0, 0, W0, H0), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const l = (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) / 255;
+        const a = clamp((0.93 - l) / (far ? 0.30 : 0.36));
+        p[i] = p[i + 1] = p[i + 2] = 0; p[i + 3] = Math.round(255 * (far ? a : a * a * (3 - 2 * a)));
+      }
+      c.putImageData(d, 0, 0);
+      return canvasURL(cv);
+    }).catch(() => ''));
+  };
+  // The build's fallback fleck map is a dense blob field (11 %): keep only the cores and open the centre for the type.
+  // Simulated gobo maps (light.source = 'C5') are used untouched.
+  const FALLBACK_LIGHT = !!(A.light && A.light.source === 'fallback');
+  const thinned = src => {
+    if (maskCache[src]) return maskCache[src];
+    return (maskCache[src] = loadImg(src).then(im => {
+      const k = Math.min(1, 1500 / Math.max(im.width, im.height));
+      const W0 = Math.round(im.width * k), H0 = Math.round(im.height * k);
+      const cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
+      const c = cv.getContext('2d', { willReadFrequently: true });
+      c.drawImage(im, 0, 0, W0, H0);
+      const d = c.getImageData(0, 0, W0, H0), px = d.data;
+      for (let y = 0, i = 3; y < H0; y++) {
+        const ey = Math.abs(y / H0 - 0.5);
+        for (let x = 0; x < W0; x++, i += 4) {
+          const open = sstep(0.14, 0.4, Math.max(Math.abs(x / W0 - 0.5), ey));
+          px[i] = Math.round(sstep(0.74, 0.96, px[i] / 255) * (0.1 + 0.9 * open) * 255);
+        }
+      }
+      c.putImageData(d, 0, 0);
+      return canvasURL(cv);
+    }).catch(() => src));
+  };
+  const maskURL = name => {
+    const src = lightSrc(name);
+    if (src && FALLBACK_LIGHT && name === 'fleck') return thinned(src);
+    if (src) return Promise.resolve(src);
+    return fallbackMask(name === 'far' ? 'far' : name === 'fleck' ? 'fleck' : 'near');
+  };
+  const setMask = (el, name) => {
+    if (el._mask === name) return; el._mask = name;
+    maskURL(name).then(u => { if (el._mask !== name || !u) return; el.style.setProperty('--m', `url("${new URL(u, document.baseURI).href}")`); });
+  };
+  const div = (cls, parent) => { const d = document.createElement('div'); d.className = cls; d.setAttribute('aria-hidden', 'true'); parent && parent.appendChild(d); return d; };
+
+  const farOf = p => (L[p].far != null ? L[p].far : CONFIG.farOpacity);
+  const makeLight = (host, { withWall = false } = {}) => {
+    const box = div('fd-light' + (FALLBACK_LIGHT ? ' fd-light--fallback' : ''));
+    host.insertBefore(box, host.firstChild);
+    let wall = null;
+    if (withWall) { wall = document.createElement('canvas'); wall.className = 'fd-wall'; wall.setAttribute('aria-hidden', 'true'); box.appendChild(wall); }
+    const shade = div('fd-shade', box);
+    const far = div('fd-layer fd-far', shade);
+    const nearA = div('fd-layer fd-near', shade), nearB = div('fd-layer fd-near', shade);
+    const flecks = div('fd-flecks', box);
+    const fleck = div('fd-layer fd-fleck', flecks);
+    const kindle = div('fd-kindle', box);
+    const kfleck = div('fd-layer fd-fleck', kindle);
+    const frame = withWall ? div('fd-frame', box) : null;
+    setMask(far, 'far'); setMask(fleck, 'fleck'); setMask(kfleck, 'fleck');
+    far.style.opacity = CONFIG.farOpacity;
+    nearB.style.opacity = 0;
+    let cur = nearA, other = nearB, species = null;
+    const api = {
+      box, wall, shade, kindle,
+      species(name, instant) {
+        if (name === species) return; species = name;
+        if (!cur._mask) { setMask(cur, name); return; }
+        [cur, other] = [other, cur];
+        setMask(cur, name);
+        const tr = instant ? 'none' : 'opacity .3s linear';
+        cur.style.transition = tr; other.style.transition = tr;
+        cur.style.opacity = 1; other.style.opacity = 0;
+      },
+      frame(k) { if (frame && api._f !== k) { api._f = k; frame.style.opacity = k.toFixed(3); } },
+      colors(shadeRGB, o, fleckRGB, fo, farO = CONFIG.farOpacity) {
+        const k = rgb(shadeRGB) + '|' + o.toFixed(3) + '|' + rgb(fleckRGB) + '|' + fo.toFixed(3) + '|' + farO.toFixed(3);
+        if (k === api._k) return; api._k = k;
+        far.style.opacity = farO.toFixed(3);
+        box.style.setProperty('--fd-shade', rgb(shadeRGB));
+        shade.style.opacity = o.toFixed(3);
+        fleck.style.backgroundColor = rgb(fleckRGB);
+        fleck.style.opacity = fo.toFixed(3);
+      },
+      // pool: {x, y, rx, ry} in px of the host; sun = strength of the hole in the shade, dark = strength of the hole in the flecks
+      pool(p, sun, dark, extra) {
+        const ex = (extra || []).filter(Boolean).slice(0, 2);
+        const k = (p ? `${p.x | 0}|${p.y | 0}|${p.rx | 0}|${p.ry | 0}|${sun.toFixed(2)}|${dark.toFixed(2)}` : '-') + ex.map(e => `|${e.x | 0},${e.y | 0},${e.rx | 0},${e.ry | 0}`).join('');
+        if (k === api._p) return; api._p = k;
+        for (let i = 0; i < 2; i++) {
+          const e = ex[i], n = i + 2;
+          box.style.setProperty(`--pk${n}`, e && p ? (1 - sun * 0.94).toFixed(3) : '1');
+          if (!e) continue;
+          box.style.setProperty(`--px${n}`, e.x.toFixed(0) + 'px'); box.style.setProperty(`--py${n}`, e.y.toFixed(0) + 'px');
+          box.style.setProperty(`--prx${n}`, e.rx.toFixed(0) + 'px'); box.style.setProperty(`--pry${n}`, e.ry.toFixed(0) + 'px');
+        }
+        if (!p) { box.style.setProperty('--pk', '1'); box.style.setProperty('--fk', '1'); return; }
+        box.style.setProperty('--px', p.x.toFixed(0) + 'px'); box.style.setProperty('--py', p.y.toFixed(0) + 'px');
+        box.style.setProperty('--prx', p.rx.toFixed(0) + 'px'); box.style.setProperty('--pry', p.ry.toFixed(0) + 'px');
+        box.style.setProperty('--pk', (1 - sun).toFixed(3)); box.style.setProperty('--fk', (1 - dark).toFixed(3));
+      },
+      // the one drift function: near and far move in opposite phase; flecks ride with the far canopy, so they stay in its gaps
+      drift(T, y, lean, gust) {
+        const g = 1 + 1.2 * gust;
+        // the fallback maps fill ~45 % of the frame each: slide the branch up-left and the canopy down-right to open the page
+        const sp = FALLBACK_LIGHT ? 1 : 0;
+        const nx = -5 * sp + (Math.sin(T * 0.33 + 1) * 2.5 * g + Math.cos(y / 1300) * 0.9), ny = -4 * sp + (Math.cos(T * 0.27) * 1.6 * g + Math.sin(y / 900) * 1.1);
+        const nr = Math.sin(T * 0.41 + 0.6) * 0.8 * g;
+        const dx = -(Math.sin(T * 0.33 + 1) * 3.5 * g * 0.6 + Math.cos(y / 1300) * 0.5), dy = -(Math.cos(T * 0.27) * 2.0 * g * 0.6 + Math.sin(y / 900) * 0.6);
+        const fx = 5 * sp + dx, fy = 4 * sp + dy;
+        const nt = `translate3d(calc(${nx.toFixed(3)}% + ${(-lean * 12).toFixed(1)}px), ${ny.toFixed(3)}%, 0) rotate(${nr.toFixed(3)}deg)`;
+        const ft = `translate3d(calc(${fx.toFixed(3)}% + ${(lean * 6).toFixed(1)}px), ${fy.toFixed(3)}%, 0)`;
+        const kt = `translate3d(calc(${dx.toFixed(3)}% + ${(lean * 6).toFixed(1)}px), ${dy.toFixed(3)}%, 0)`;   // flecks ride the canopy's motion
+        if (nt !== api._nt) { api._nt = nt; nearA.style.transform = nt; nearB.style.transform = nt; }
+        if (ft !== api._ft) { api._ft = ft; far.style.transform = ft; fleck.style.transform = kt; kfleck.style.transform = kt; }
+      },
+      kindleSet(color, o, x, y, rad, inset) {
+        const k = o <= 0 ? '0' : `${color}|${o.toFixed(2)}|${x | 0}|${y | 0}|${rad | 0}`;
+        if (k === api._kk) return; api._kk = k;
+        kindle.style.opacity = o <= 0 ? 0 : o.toFixed(3);
+        if (o <= 0) return;
+        kfleck.style.backgroundColor = color;
+        const m = `radial-gradient(circle ${Math.max(1, rad).toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px, #000 0, #000 82%, transparent 100%)`;
+        kindle.style.webkitMaskImage = m; kindle.style.maskImage = m;
+        kindle.style.clipPath = `inset(${inset}px)`;
+      },
+      destroy() { box.remove(); }
+    };
+    return api;
+  };
+
+  // text pool geometry from the layout boxes of a page's type (offsets, so entrance transforms do not move the pool)
+  const layoutBox = (el, host) => {
+    let x = 0, y = 0, n = el;
+    while (n && n !== host) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+    if (n !== host) { const a = el.getBoundingClientRect(), b = host.getBoundingClientRect(); x = a.left - b.left; y = a.top - b.top; }
+    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  };
+  const poolOf = (items, host, small) => {
+    const list = (Array.isArray(items) ? items : [items]).filter(Boolean);
+    if (!list.length) return null;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    list.forEach(el => { const b = layoutBox(el, host); if (!b.w || !b.h) return; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); });
+    if (x1 < x0) return null;
+    const hw = host.clientWidth, hh = host.clientHeight;
+    x0 = clamp(x0, 0, hw); x1 = clamp(x1, 0, hw); y0 = clamp(y0, 0, hh); y1 = clamp(y1, 0, hh);
+    const w = x1 - x0, h = y1 - y0;
+    if (small) return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx: w * 0.75 + 50, ry: h * 0.9 + 46 };
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx: w * 0.72 + 70, ry: h * 0.78 + 60 };
+  };
+
+  /* =====================================================================
+     STATIC BOOK (reduced motion, ?static, landscape phones, no GSAP): PAGES' HTML stands alone,
+     the engine only lays the still light under every page and tracks the open page.
+     ===================================================================== */
+  const buildStatic = () => {
+    const ac = new AbortController();
+    const el = els();
+    const lights = [];
+    el.sections.forEach((sec, p) => {
+      if (!sec) return;
+      sec.classList.add('fd-host');
+      if (getComputedStyle(sec).position === 'static') sec.classList.add('fd-host--rel');
+      const lt = makeLight(sec);
+      lt.species(L[p].near, true);
+      lt.colors(hex(L[p].shade), L[p].o, hex(L[p].fleck), L[p].fo, farOf(p));
+      lt.drift(p * 1.7, p * 500, 0, 0);            // every page gets its own still pose of the same branch
+      lights.push({ lt, sec, p });
+    });
+    const pools = () => lights.forEach(({ lt, sec, p }) => {
+      const pool = poolOf(el.text[p], sec);
+      lt.pool(pool, L[p].pool === 'sun' ? 1 : 0, L[p].pool === 'shade' ? 1 : 0, (el.extra[p] || []).map(e => poolOf(e, sec, true)));
+    });
+    pools();
+    let rz = 0;
+    window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(pools); }, { signal: ac.signal });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(pools);
+    window.addEventListener('load', pools, { once: true, signal: ac.signal });
+    let io = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(es => es.forEach(en => {
+        if (!en.isIntersecting) return;
+        const p = el.sections.indexOf(en.target);
+        if (p >= 0) { book.u = REST[p]; setPage(p); emit(book.u, p); }
+      }), { rootMargin: '-45% 0px -45% 0px' });
+      el.sections.forEach(s => s && io.observe(s));
+    }
+    setPage(0);
+    impl.jumpTo = target => {
+      const p = resolvePage(target);
+      const sec = el.sections[p];
+      if (sec) sec.scrollIntoView({ behavior: 'auto', block: 'start' });
+      book.u = REST[p]; setPage(p); emit(book.u, p);
+      return Promise.resolve();
+    };
+    impl.slotRect = p => { const s = el.slots[p]; return s ? s.getBoundingClientRect() : null; };
+    impl.place = null;
+    impl.refresh = pools;
+    readyDone();
+    return () => {
+      ac.abort(); io && io.disconnect();
+      lights.forEach(({ lt, sec }) => { lt.destroy(); sec.classList.remove('fd-host', 'fd-host--rel'); });
+    };
+  };
+
+  const ALIAS = { top: 0, title: 0, melon: 1, dynya: 1, watermelon: 2, arbuz: 2, apricot: 3, abrikos: 3, plum: 4, sliva: 4, buy: 5, finale: 5 };
+  const resolvePage = t => {
+    if (typeof t === 'number' && isFinite(t)) return clamp(Math.round(t), 0, 5);
+    const k = String(t || '').replace(/^#/, '').toLowerCase();
+    return k in ALIAS ? ALIAS[k] : (isFinite(parseInt(k, 10)) ? clamp(parseInt(k, 10), 0, 5) : 0);
+  };
+
+  /* =====================================================================
+     PINNED BOOK
+     ===================================================================== */
+  const buildPinned = mode => {
+    const PHONE = mode === 'pinned-phone';
+    const FINE = mqFine.matches;
+    const ac = new AbortController();
+    const on = (t, ev, fn, opt) => t.addEventListener(ev, fn, Object.assign({ signal: ac.signal }, opt || {}));
+    const el = els();
+    const stage = el.stage;
+    if (!stage) return buildStatic();
+
+    /* --- pin: a tall wrapper with the stage sticky inside (no pin-spacer, survives refresh and bfcache) --- */
+    const wrap = document.createElement('div');
+    wrap.className = 'fd-pinwrap';
+    stage.parentNode.insertBefore(wrap, stage);
+    wrap.appendChild(stage);
+    stage.classList.add('fd-stage');
+    const unit = () => innerHeight * (PHONE ? CONFIG.unit.phone : CONFIG.unit.desktop);
+    let span = 1, wrapTop = 0;
+    const sizeWrap = () => {
+      span = Math.round(U * unit());
+      wrap.style.height = `calc(100lvh + ${span}px)`;
+      if (!CSS.supports('height', '100lvh')) wrap.style.height = `calc(100vh + ${span}px)`;
+      wrapTop = wrap.getBoundingClientRect().top + scrollY;
+    };
+
+    let lenis = null, lenisRaf = null;
+    if (window.Lenis && FINE && !FROZEN) {
+      lenis = new window.Lenis({ lerp: 0.11, smoothWheel: true });
+      if (window.gsap) { lenisRaf = t => lenis.raf(t * 1000); window.gsap.ticker.add(lenisRaf); window.gsap.ticker.lagSmoothing(0); }
+      if (window.ScrollTrigger) lenis.on('scroll', window.ScrollTrigger.update);
+    }
+    const scrollPos = () => (lenis ? lenis.scroll : scrollY);
+    const yOf = u => wrapTop + span * (u / U);
+    const uOfScroll = () => clamp((scrollPos() - wrapTop) / span) * U;
+    const setScroll = y => { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); };
+
+    /* --- layers --- */
+    const light = makeLight(stage, { withWall: true });
+    const wctx = light.wall.getContext('2d');
+    const cast = document.createElement('canvas'); cast.className = 'fd-cast'; cast.setAttribute('aria-hidden', 'true');
+    const turn = div('fd-turn');
+    const canvas = document.createElement('canvas'); canvas.className = 'fd-pack';
+    turn.appendChild(canvas);
+    const chipsLayer = div('fd-chips');
+    const hit = document.createElement('button');
+    hit.type = 'button'; hit.className = 'pack-hit'; hit.setAttribute('aria-label', 'Хрустнуть');
+    stage.append(cast, turn, chipsLayer, hit);
+    const ctx = canvas.getContext('2d');
+    const sctx = cast.getContext('2d');
+
+    /* --- turntable frames: 0-based k, 0 = front, 18 = +90, 54 = -90; the back half (19..53) does not exist --- */
+    const inFront = k => k <= 18 || k >= 54;
+    const degOfK = k => (k <= 18 ? k * 5 : (k - 72) * 5);
+    const kOfDeg = d => ((Math.round(d / 5) % 72) + 72) % 72;
+    const pad2 = n => String(n).padStart(2, '0');
+    const seqList = f => { const s = A.seq && A.seq[f]; return new Set(((Array.isArray(s) ? s : (s && s.frames) || [])).map(n => n - 1).filter(inFront)); };
+    const dirOf = d => (d.endsWith('/') ? d : d + '/');
+    const hdSpec = f => {
+      if (SLOW) return null;
+      const dpr = window.devicePixelRatio || 1;
+      const q = A.seq && A.seq[f];
+      if (!q || Array.isArray(q)) return null;
+      const slotPx = (PHONE ? innerHeight * 0.46 : Math.min(innerHeight * 0.7, innerWidth * 0.56)) * Math.min(2, dpr);
+      if (slotPx <= 720 * 1.25) return null;              // the 540x720 set already covers this slot within 1.25x
+      const s = PHONE ? (q.hd_m || null) : (q.hd || null);
+      if (!s || !s.dir) return null;
+      // rest poses only: front (+-5 deg on desktop, where the pack leans), the title pose, the landing pose
+      const fi = CONFIG.flavors.indexOf(f);
+      const rest = k => { const d = degOfK(k); return (PHONE ? d === 0 : Math.abs(d) <= 5) || (fi === 0 && !PHONE && d === SUN.heroDeg) || (fi === N - 1 && d === SUN.landDeg); };
+      return { dir: dirOf(s.dir), set: new Set((s.frames || A.hold || []).map(n => n - 1).filter(k => inFront(k) && rest(k))) };
+    };
+    const have = CONFIG.flavors.map(seqList);
+    const hd = CONFIG.flavors.map(hdSpec);
+    const seqDir = f => dirOf((A.seq && A.seq[f] && A.seq[f].sd && A.seq[f].sd.dir) || `a/seq/${f}/`);
+    const frames = CONFIG.flavors.map(() => new Array(72).fill(null));       // {sd, hd}
+    const fronts = CONFIG.flavors.map(f => { const im = new Image(); const q = A.front && A.front[f]; im._src = (q && ((PHONE && q.src_m) || q.src)) || `a/pouch/front_${f}${PHONE ? '_m' : ''}.webp`; im._alt = null; return im; });
+    let current = 0, gate = 0, active = 0, started = false, packDirty = true, packReady = false;
+    const jobs = [];
+    const SPARSE = new Set([0, 15, 40, 65, 90]);
+    CONFIG.flavors.forEach((f, fi) => {
+      const hk = kOfDeg(SUN.heroDeg);
+      const pass0 = new Set([0, 18, 54, hk, kOfDeg(SUN.heroDeg + 5), kOfDeg(SUN.heroDeg - 5)]);
+      for (let k = 0; k < 72; k++) {
+        if (!have[fi].has(k)) continue;
+        const d = Math.abs(degOfK(k));
+        // whip frames: every 5 deg near the hold (every 10 deg on phones and slow networks, plus +-5), every 10 deg beyond
+        // phones and slow networks get a sparse set (weight budget: 3.5 MB for the whole phone scroll)
+        const dd = degOfK(k);
+        const want = (PHONE || SLOW) ? (SPARSE.has(d) || (fi === 0 && dd === SUN.heroDeg) || (fi === N - 1 && dd === SUN.landDeg))
+          : (d % 10 === 0 || d <= 25);
+        if (!want) continue;
+        jobs.push({ f: fi, k, hd: false, pass: pass0.has(k) ? 0 : d <= 20 ? 1 : d % 10 === 0 ? 2 : 3 });
+      }
+      if (hd[fi]) hd[fi].set.forEach(k => jobs.push({ f: fi, k, hd: true, pass: 4 + Math.abs(degOfK(k)) / 100 }));
+    });
+    // first screen: coarse melon frames only (+ on desktop the HD frame of the title pose and its two neighbours);
+    // gate 1 = the reader moved: everything coarse + HD of the flavour on screen; gate 2 = coarse set in: HD of the rest
+    const heroK = kOfDeg(SUN.heroDeg);
+    const nearHero = k => { const d = Math.abs(k - heroK); return Math.min(d, 72 - d) <= 1; };
+    const allowed = j => {
+      if (gate < 1) return j.f === 0 && (j.hd ? !PHONE && nearHero(j.k) : j.pass <= 1);
+      return !j.hd || j.f === current || gate >= 2;
+    };
+    const pump = () => {
+      while (active < (SLOW ? 3 : 6) && jobs.length) {
+        let bi = -1, bs = Infinity;
+        for (let j = 0; j < jobs.length; j++) {
+          if (!allowed(jobs[j])) continue;
+          const d = Math.abs(jobs[j].f - current);
+          const s = jobs[j].pass + d * 2.5 + (jobs[j].f < current ? 1 : 0) - (jobs[j].hd && d === 0 ? 2.2 : 0);
+          if (s < bs) { bs = s; bi = j; }
+        }
+        if (bi < 0) return;
+        const job = jobs.splice(bi, 1)[0];
+        active++;
+        const im = new Image(); im.decoding = 'async';
+        const fid = CONFIG.flavors[job.f];
+        im.src = `${job.hd ? hd[job.f].dir : seqDir(fid)}${pad2(job.k + 1)}.webp`;
+        const done = ok => {
+          active--;
+          if (ok) { const slot = frames[job.f][job.k] || (frames[job.f][job.k] = {}); slot[job.hd ? 'hd' : 'sd'] = im; packDirty = true; kick(); }
+          pump();
+        };
+        (im.decode ? im.decode() : new Promise((res, rej) => { im.onload = res; im.onerror = rej; })).then(() => done(true), () => done(false));
+      }
+    };
+    const startLoading = () => { if (!started) { started = true; pump(); } };
+    if (document.readyState === 'complete') setTimeout(startLoading, 30); else on(window, 'load', () => setTimeout(startLoading, 30), { once: true });
+    setTimeout(startLoading, 1200);
+    // the reader's first move opens the gate; HD for the other flavours follows once the coarse set is in
+    const openGate = g => { if (gate < g) { gate = g; if (started) pump(); } };
+
+    const frontStill = f => {
+      const im = fronts[f];
+      if (!im.src) { im.onerror = () => { if (im._alt) { const a = im._alt; im._alt = null; im.src = a; } }; im.onload = () => { packDirty = true; kick(); }; im.src = im._src; }
+      return im.complete && im.naturalWidth ? im : null;
+    };
+    // nearest loaded frame on the visible half; `sharp` prefers the HD hold frame
+    const pick = (f, k, sharp) => {
+      const arr = frames[f];
+      const e = arr[k];
+      if (e) { if (sharp && e.hd) return e.hd; if (e.sd) return e.sd; if (e.hd) return e.hd; }
+      for (let d = 1; d <= 36; d++) {
+        const a = (k + d) % 72, b = (k - d + 72) % 72;
+        if (inFront(a) && arr[a]) return arr[a].sd || arr[a].hd;
+        if (inFront(b) && arr[b]) return arr[b].sd || arr[b].hd;
+      }
+      return frontStill(f);
+    };
+
+    /* --- layout: the slots are the composition (PAGES); the engine measures them --- */
+    let SW = 1, SH = 1, margin = 12, slots = [], maxW = 1, maxH = 1, cw = 0, ch = 0, fw = 0, fh = 0, fdpr = 1, pools = [], xpools = [];
+    const PADX = 0.55, PADY = 0.22;                     // room around the pack box in the cast-shadow canvas (in pack heights)
+    let castH = 1;
+    const relRect = node => {
+      const s = stage.getBoundingClientRect(), r = node.getBoundingClientRect();
+      return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+    };
+    const defSlot = p => {
+      const h = Math.min(SH * (PHONE ? 0.46 : 0.7), SW * (PHONE ? 1.0 : 0.56)), w = h * 0.75;
+      const cx = PHONE ? 0.5 : [0.5, 0.6, 0.39, 0.58, 0.42, 0.78][p];
+      return p === 5 ? { x: SW * cx - w * 0.3, y: SH * 0.34, w: w * 0.6, h: h * 0.6 } : { x: SW * cx - w / 2, y: SH - h - SH * 0.09, w, h };
+    };
+    const measure = () => {
+      SW = stage.clientWidth; SH = stage.clientHeight;
+      sizeWrap();
+      margin = PHONE ? 7 : clamp(SW * 0.011, 10, 18);
+      root.style.setProperty('--fd-margin', margin.toFixed(1) + 'px');
+      const cur = els();
+      // PAGES unloads far pages (.is-near off hides their images): measure every page in its open layout
+      const far = cur.sections.filter(sec => sec && !sec.classList.contains('is-near'));
+      far.forEach(sec => sec.classList.add('is-near'));
+      slots = cur.slots.map((s, p) => {
+        if (!s) return defSlot(p);
+        const r = relRect(s);
+        if (r.w < 8 || r.h < 8) return slots[p] || defSlot(p);
+        // the slot holds the pack's 3:4 frame: fit by height, centre horizontally
+        const h = r.h, w = h * 0.75;
+        return { x: r.x + (r.w - w) / 2, y: r.y, w, h };
+      });
+      pools = cur.text.map(t => poolOf(t, stage));
+      xpools = cur.extra.map(list => list.map(e => poolOf(e, stage, true)));
+      far.forEach(sec => sec.classList.remove('is-near'));
+      maxH = Math.max(...slots.map(s => s.h)); maxW = maxH * 0.75;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.round(maxW * dpr), h = Math.round(maxH * dpr);
+      if (w !== cw || h !== ch) { cw = canvas.width = w; ch = canvas.height = h; }
+      turn.style.width = maxW.toFixed(1) + 'px'; turn.style.height = maxH.toFixed(1) + 'px';
+      // cast shadow: a small canvas stretched over the pack and its surroundings: the upscale is the penumbra
+      castH = 150;
+      const scw = Math.round(castH * (0.75 + 2 * PADX)), sch = Math.round(castH * (1 + 2 * PADY));
+      if (cast.width !== scw) { cast.width = scw; cast.height = sch; }
+      cast.style.width = (maxH * (0.75 + 2 * PADX)).toFixed(1) + 'px'; cast.style.height = (maxH * (1 + 2 * PADY)).toFixed(1) + 'px';
+      fdpr = Math.min(PHONE ? 2 : 1.5, window.devicePixelRatio || 1);
+      if (PHONE) fdpr = Math.min(fdpr, Math.sqrt(1e6 / Math.max(1, SW * SH)));
+      const sw = Math.round(SW * fdpr), sh = Math.round(SH * fdpr);
+      if (sw !== fw || sh !== fh) { fw = light.wall.width = sw; fh = light.wall.height = sh; }
+      packDirty = true; lastWall = ''; lastCast = ''; lastPack = '';
+    };
+
+    /* --- the book as a function of u --- */
+    const lerpBox = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k) });
+    const MOVE = 0.26;
+    const SWAY = PHONE || SLOW ? 5 : 8;                 // hold sway; the sparse phone set keeps the front frame whole through it
+    const holdDeg = p => (p === 0 ? SUN.heroDeg : p === 5 ? SUN.landDeg : 0);
+    // returns {box, f, deg, lift}: lift = height above the page in px (drives shadow distance), squash = landing squash
+    const packAt = u => {
+      let box, f, deg, lift = 0, squash = 0;
+      if (u < E0) {
+        // title page: hold the hero pose and scale until 0.12, then turn edge-on while gliding to the first plate
+        const k = clamp((u - 0.12) / (E0 - 0.12));
+        f = 0; deg = lerp(SUN.heroDeg, 90, easeIn2(k));
+      } else if (u >= E[4]) {
+        f = N - 1; deg = lerp(-90, SUN.landDeg, easeOut3(clamp((u - E[4]) / 0.45)));
+      } else {
+        const i = Math.min(N - 1, Math.floor((u - E0) / D));
+        const t = (u - E[i]) / D;
+        f = i;
+        if (t < 0.2) deg = lerp(-90, -SWAY, easeOut3(t / 0.2));
+        else if (t <= 0.8) deg = SWAY * Math.sin(Math.PI * (t - 0.5) / 0.6);
+        else deg = lerp(SWAY, 90, easeIn2((t - 0.8) / 0.2));
+      }
+      if (u <= E0 + MOVE) box = lerpBox(slots[0], slots[1], easeInOut(clamp((u - 0.12) / (E0 + MOVE - 0.12))));
+      else if (u >= E[4] - 0.02) {
+        // last page: the pack shrinks to slot size by tf 0.35, hops over and lands in the plum slot at 0.55 with an overshoot
+        const tf = u - E[4];
+        const ks = easeInOut(clamp((tf + 0.02) / 0.37)), kp = clamp((tf + 0.02) / 0.57);
+        const a = slots[4], b = slots[5];
+        const e = easeInOut(kp);
+        const h = lerp(a.h, b.h, ks), w = h * 0.75;
+        const cx = lerp(a.x + a.w / 2, b.x + b.w / 2, e), base = lerp(a.y + a.h, b.y + b.h, e);
+        lift = Math.sin(Math.PI * kp) * SH * 0.07 * (kp < 1 ? 1 : 0);
+        const s = clamp((tf - 0.55) / 0.16);
+        const over = tf >= 0.55 && s < 1 ? Math.sin(s * Math.PI * 2.5) * (1 - s) * 6 : 0;   // ~6 px settle
+        squash = tf >= 0.55 && s < 1 ? Math.sin(s * Math.PI) * (1 - s) * 0.035 : 0;
+        box = { x: cx - w / 2, y: base - h - lift + over, w, h };
+      } else {
+        box = slots[N];
+        for (let i = 0; i < N - 1; i++) {
+          const e = E[i + 1];
+          if (u < e - MOVE) { box = slots[i + 1]; break; }
+          if (u <= e + MOVE) { box = lerpBox(slots[i + 1], slots[i + 2], easeInOut((u - e + MOVE) / (2 * MOVE))); lift = Math.sin(Math.PI * (u - e + MOVE) / (2 * MOVE)) * 10; break; }
+        }
+      }
+      return { box, f, deg, lift, squash };
+    };
+    const floodAt = u => {
+      for (let j = 4; j >= 0; j--) {
+        const s = E[j] - CONFIG.FLOOD.lead;
+        if (u >= s) return { from: j, to: j + 1, r: clamp((u - s) / CONFIG.FLOOD.len) };
+      }
+      return { from: 0, to: 1, r: 0 };
+    };
+    const emitterOf = box => ({ x: box.x + box.w / 2, y: box.y + box.h * 0.13 });
+
+    /* --- pack canvas: cross-blend by fractional angle, smear + squeeze in the whip, a glint at the edge-on swap --- */
+    let lastPack = '';
+    const drawPack = (f, deg, dirSign) => {
+      const a = clamp(deg, -90, 90);
+      // the two loaded frames around the angle (the set may be sparse): dissolve between them, hold whole frames
+      const sharp = Math.abs(a) <= 21;
+      const kf = a / 5, i0 = Math.floor(kf + 1e-6);
+      const at = i => frames[f][((i % 72) + 72) % 72];
+      let lo = i0, hi = i0 + 1;
+      while (lo > -18 && !at(lo)) lo--;
+      while (hi < 18 && !at(hi)) hi++;
+      const eLo = lo >= -18 ? at(lo) : null, eHi = hi <= 18 ? at(hi) : null;
+      const im = e => (e ? ((sharp && e.hd) || e.sd || e.hd) : null);
+      let A0 = im(eLo), B0 = im(eHi), frac = 0;
+      if (A0 && B0) frac = sstep(0.38, 0.62, (kf - lo) / (hi - lo));
+      else if (!A0 && B0) { A0 = B0; B0 = null; }
+      if (!A0 && started && active === 0) A0 = frontStill(f);            // only if the turntable failed to load
+      if (frac <= 0.01) B0 = null;
+      else if (frac >= 0.99) { A0 = B0; B0 = null; frac = 0; }
+      const k0 = lo;
+      const whip = sstep(62, 88, Math.abs(a));
+      const glint = sstep(80, 90, Math.abs(a));
+      const key = `${f}|${k0}|${frac.toFixed(3)}|${whip > 0.02 ? a.toFixed(1) : ''}|${A0 ? A0.src : ''}|${B0 ? B0.src : ''}|${cw}`;
+      if (key === lastPack && !packDirty) return A0;
+      lastPack = key; packDirty = false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, cw, ch);
+      if (!A0) return null;
+      const sx = lerp(1, 0.92, sstep(72, 90, Math.abs(a)));
+      const smear = whip * cw * 0.014 * (dirSign || 1);
+      const put = (im, alpha, dx) => { ctx.globalAlpha = alpha; ctx.drawImage(im, (cw - cw * sx) / 2 + dx, 0, cw * sx, ch); };
+      if (whip > 0.02) {
+        put(A0, 1, -smear); put(A0, 0.5, 0); put(A0, 0.34, smear);
+        if (B0 && B0 !== A0) put(B0, frac * 0.6, 0);
+      } else {
+        put(A0, 1, 0);
+        if (B0 && B0 !== A0) put(B0, frac, 0);
+      }
+      if (glint > 0.01) {
+        // sun glint running down the foil edge
+        ctx.globalCompositeOperation = 'source-atop';
+        const g = ctx.createLinearGradient(0, 0, 0, ch);
+        const c0 = clamp(0.5 - (Math.abs(a) - 85) * 0.08, 0.05, 0.9);
+        g.addColorStop(Math.max(0, c0 - 0.32), 'rgba(255,250,235,0)');
+        g.addColorStop(c0, `rgba(255,252,240,${(0.95 * glint).toFixed(3)})`);
+        g.addColorStop(Math.min(1, c0 + 0.32), 'rgba(255,250,235,0)');
+        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.globalAlpha = 1;
+      if (!packReady) { packReady = true; root.classList.add('fd-pack-ready'); }
+      return A0;
+    };
+
+    /* --- cast shadow of the current frame in the page's deep colour, along the one SUN vector --- */
+    let lastCast = '';
+    const drawCast = (img, deg, lift, boxH, deepRGB, long, squashK) => {
+      const hq = Math.max(1, boxH);
+      const dist = (SUN.h.pack * long) + lift / hq * 1.6;        // in pack heights along the vector
+      const ox = SUN.packOffset[0] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist, oy = SUN.packOffset[1] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist * 0.6;
+      const key = `${img ? img.src : ''}|${(deg / 1.5 | 0)}|${ox.toFixed(3)}|${rgb(deepRGB)}|${(lift | 0)}|${squashK.toFixed(2)}`;
+      if (key === lastCast) return;
+      lastCast = key;
+      const W0 = cast.width, H0 = cast.height, H = castH;
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.globalCompositeOperation = 'source-over'; sctx.globalAlpha = 1; sctx.filter = 'none';
+      sctx.clearRect(0, 0, W0, H0);
+      if (!img) return;
+      const px = PADX * H, py = PADY * H;
+      const airy = clamp(lift / hq * 6);
+      try { sctx.filter = `blur(${(H * (SUN.packBlur * 1.6 + 0.02 * airy) + 0.8).toFixed(2)}px)`; } catch (e) {}
+      sctx.globalAlpha = 0.5 * (1 - 0.35 * airy);
+      sctx.drawImage(img, px + ox * H, py + oy * H, H * 0.75, H);
+      sctx.filter = 'none';
+      // contact core at the base: narrows as the pack turns edge-on, fades while the pack is in the air
+      const cosw = Math.abs(Math.cos(deg * Math.PI / 180));
+      const cwid = H * 0.75 * (0.14 + 0.72 * cosw) * (1 + squashK * 3);
+      sctx.globalAlpha = 0.72 * (1 - airy);
+      sctx.save();
+      sctx.translate(px + H * 0.375 + ox * H * 0.18, py + H * 0.948);
+      sctx.scale(cwid / 2, H * 0.016);
+      const g = sctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.6, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      sctx.fillStyle = g; sctx.beginPath(); sctx.arc(0, 0, 1, 0, 7); sctx.fill();
+      sctx.restore();
+      sctx.globalAlpha = 1;
+      sctx.globalCompositeOperation = 'source-in';
+      sctx.fillStyle = rgb(deepRGB);
+      sctx.fillRect(0, 0, W0, H0);
+      sctx.globalCompositeOperation = 'source-over';
+    };
+
+    /* --- the wall canvas: plate + cream margin, flood as light, gutter, pools --- */
+    // per-flavour front character: [harmonic, amplitude] x 8, radius easing power, gravity pull, wave shape
+    const FRONT = [
+      { h: [[2, .08], [3, .06], [5, .04], [4, .03], [7, .02], [9, .012], [11, .008], [13, .006]], pow: 1.0, grav: 0, shape: 0, seed: 5.1 },   // back to paper
+      { h: [[3, .15], [2, .06], [5, .035], [4, .03], [7, .018], [9, .012], [11, .008], [13, .005]], pow: 1.35, grav: 0.05, shape: 0, seed: 0.7 },  // melon: slow, thick, 3 lobes
+      { h: [[7, .075], [11, .065], [5, .06], [13, .05], [17, .035], [19, .028], [3, .04], [23, .018]], pow: 0.8, grav: 0, shape: 1, seed: 2.6 },   // watermelon: splashy, fine fingers
+      { h: [[12, .12], [6, .05], [24, .03], [3, .035], [5, .02], [9, .015], [18, .02], [36, .01]], pow: 0.95, grav: -0.04, shape: 2, seed: 4.5 }, // apricot: sunburst rays
+      { h: [[2, .07], [3, .075], [5, .035], [4, .03], [7, .02], [6, .015], [9, .01], [11, .008]], pow: 1.15, grav: 0.34, shape: 0, seed: 6.4 },   // plum: heavy, pulled down
+      { h: [[2, .09], [3, .07], [5, .045], [4, .03], [7, .022], [9, .014], [11, .01], [13, .006]], pow: 1.05, grav: -0.08, shape: 0, seed: 8.3 }   // cream: an even bloom
+    ];
+    const wave = (shape, x) => {
+      const s = Math.sin(x);
+      if (shape === 1) return Math.sign(s) * Math.pow(Math.abs(s), 2.4) * 1.25;       // fingers
+      if (shape === 2) return (2 / Math.PI) * Math.asin(s) * (s > 0 ? 1.25 : 0.75);   // rays
+      return s;
+    };
+    const radial = (F, a, r) => {
+      let w = 0;
+      const env = 0.45 + 0.55 * clamp(r * 3);
+      for (let i = 0; i < F.h.length; i++) w += F.h[i][1] * wave(F.shape, F.h[i][0] * a + F.seed * (i + 1) * 1.37 + r * (i % 2 ? -2.6 : 2.1));
+      return (1 + w * env) * (1 + F.grav * Math.sin(a) * clamp(r * 2.2));
+    };
+    const blob = (F, X, Y, R, r) => {
+      const n = 240;
+      wctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * Math.PI * 2, q = R * radial(F, a, r);
+        const x = X + Math.cos(a) * q, y = Y + Math.sin(a) * q;
+        if (i) wctx.lineTo(x, y); else wctx.moveTo(x, y);
+      }
+      wctx.closePath();
+    };
+    let lastWall = '';
+    const drawWall = (from, to, r, em, poolMix) => {
+      const key = `${from}|${to}|${r.toFixed(4)}|${em.x | 0}|${em.y | 0}|${fw}|${poolMix.toFixed(3)}`;
+      if (key === lastWall) return;
+      lastWall = key;
+      const c = wctx, s = fdpr, m = margin * s;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+      c.fillStyle = CONFIG.cream; c.fillRect(0, 0, fw, fh);
+      const done = r >= 1, idle = r <= 0;
+      const px0 = m, py0 = m, pw = fw - 2 * m, ph = fh - 2 * m;
+      c.fillStyle = L[done ? to : from].wall;
+      c.fillRect(px0, py0, pw, ph);
+      if (!done && !idle) {
+        const F = FRONT[to];
+        const X = em.x * s, Y = em.y * s;
+        const farD = Math.hypot(Math.max(X, fw - X), Math.max(Y, fh - Y));
+        const Rmax = farD / (1 - 0.34 - Math.abs(F.grav) * 0.6) * 1.03;
+        const R0 = 14 * s;
+        const R = R0 + (Rmax - R0) * Math.pow(r, F.pow);
+        const deep = to === 0 || to === 5 ? '#C9B38A' : L[to].deep;
+        c.save();
+        c.beginPath(); c.rect(px0, py0, pw, ph); c.clip();
+        // satellite flecks ahead of the front: sun-shaped ellipses that light up, then get swallowed
+        const ang = Math.atan2(SUN.y, SUN.x);
+        c.fillStyle = L[to].wall;
+        for (let d = 0; d < 9; d++) {
+          const a = F.seed * 2.3 + d * 2.399 + Math.sin(d * 5.1) * 0.4;
+          const dk = 0.16 + 0.62 * ((d * 0.618) % 1);
+          const dist = Rmax * dk * radial(F, a, r) * 0.9;
+          const on = clamp((R - dist * 0.42) / (dist * 0.12)) * clamp((dist * 1.12 - R) / (dist * 0.1) + 1);
+          if (on <= 0) continue;
+          const rr = (9 + 15 * ((d * 0.37) % 1)) * s * (PHONE ? 0.8 : 1) * (0.6 + 0.4 * on);
+          c.globalAlpha = on;
+          c.save(); c.translate(X + Math.cos(a) * dist, Y + Math.sin(a) * dist); c.rotate(ang); c.scale(1.45, 1);
+          c.beginPath(); c.arc(0, 0, rr, 0, 7); c.fill(); c.restore();
+        }
+        c.globalAlpha = 1;
+        blob(F, X, Y, R, r); c.fill();
+        // deep inner rim (12-20 px) and a hairline bright meniscus on the front
+        c.save();
+        blob(F, X, Y, R, r); c.clip();
+        c.globalAlpha = 0.24 * (1 - sstep(0.8, 1, r)); c.strokeStyle = deep; c.lineWidth = 34 * s; c.lineJoin = 'round';
+        blob(F, X, Y, R, r); c.stroke();
+        c.globalAlpha = 0.16 * (1 - sstep(0.8, 1, r)); c.lineWidth = 14 * s;
+        blob(F, X, Y, R, r); c.stroke();
+        c.restore();
+        c.globalCompositeOperation = 'screen';
+        c.globalAlpha = 0.5; c.strokeStyle = '#FFF6E0'; c.lineWidth = 1.6 * s;
+        blob(F, X, Y, R, r); c.stroke();
+        c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+        c.restore();
+      }
+      // gutter shade on the spine side, cross-fading with the flood
+      const gut = (p, a) => {
+        if (a <= 0.004) return;
+        const w = fw * CONFIG.gutter.w, left = CONFIG.spine[p] === 'l';
+        const g = c.createLinearGradient(left ? 0 : fw, 0, left ? w : fw - w, 0);
+        const col = hex(L[p].deep);
+        g.addColorStop(0, rgb(col, (CONFIG.gutter.a * 2.2 * a).toFixed(3)));
+        g.addColorStop(0.35, rgb(col, (CONFIG.gutter.a * 0.9 * a).toFixed(3)));
+        g.addColorStop(1, rgb(col, 0));
+        c.globalCompositeOperation = 'multiply';
+        c.fillStyle = g; c.fillRect(left ? 0 : fw - w, 0, w, fh);
+        c.globalCompositeOperation = 'source-over';
+      };
+      const k = sstep(0.15, 0.85, r);
+      gut(from, 1 - k); gut(to, k);
+      // pools: a warm lift under green type, a deep pool behind cream type
+      const pool = (p, a) => {
+        const P = pools[p];
+        if (!P || a <= 0.004) return;
+        c.save();
+        c.translate(P.x * s, P.y * s); c.scale(P.rx * s, P.ry * s);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        if (L[p].pool === 'shade') {
+          const col = hex(L[p].deep);
+          const pa = L[p].poolA != null ? L[p].poolA : CONFIG.shadePool;      // plum is dark enough for cream type: its pool only quiets the flecks
+          g.addColorStop(0, rgb(col, (pa * a).toFixed(3))); g.addColorStop(0.55, rgb(col, (pa * 0.92 * a).toFixed(3))); g.addColorStop(1, rgb(col, 0));
+        } else {
+          if (!L[p].lift) { c.restore(); return; }
+          const col = hex(L[p].fleck);
+          g.addColorStop(0, rgb(col, (L[p].lift * a).toFixed(3))); g.addColorStop(0.5, rgb(col, (L[p].lift * 0.8 * a).toFixed(3))); g.addColorStop(1, rgb(col, 0));
+        }
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill();
+        c.restore();
+      };
+      pool(from, 1 - poolMix); pool(to, poolMix);
+    };
+
+    /* --- time, input, state --- */
+    let T = 0, lastNow = 0, uShown = book.u, leanT = 0, lean = 0, gust = 0, nextGust = 9, gustAt = -99;
+    let visible = true, running = false, raf = 0, lastU = -1, forceFrames = 4, crunchAt = -9, lastDeg = 0;
+    let intro = null;                                    // {t0, k}
+    const chips = [];
+    const kick = () => { forceFrames = Math.max(forceFrames, 2); if (!running) loop(); };
+
+    const applyLight = (from, to, r, em, instant) => {
+      const k = sstep(0.05, 0.9, r);
+      const a = L[from], b = L[to];
+      light.colors(mix(a.shade, b.shade, k), lerp(a.o, b.o, k), mix(a.fleck, b.fleck, k), lerp(a.fo, b.fo, k), lerp(farOf(from), farOf(to), k));
+      light.species(r > 0.02 ? b.near : a.near, instant || FROZEN);
+      const wa = from >= 1 && from <= 4 ? 1 : 0, wb = to >= 1 && to <= 4 ? 1 : 0;
+      light.frame(lerp(wa, wb, sstep(0.1, 0.9, r)));
+      // pools swap half-way through the flood
+      const own = r < 0.5 ? from : to, ks = r < 0.5 ? 1 - sstep(0.15, 0.5, r) : sstep(0.5, 0.85, r);
+      const strength = r <= 0 || r >= 1 ? 1 : ks;
+      light.pool(pools[own], L[own].pool === 'sun' ? strength : 0, L[own].pool === 'shade' ? strength : 0, xpools[own]);
+      // sunflecks first: the new colour kindles in the flecks ahead of the front
+      if (r > 0 && r < 1) {
+        const far = Math.hypot(Math.max(em.x, SW - em.x), Math.max(em.y, SH - em.y));
+        const rad = far * (0.3 + 0.95 * clamp(r / 0.3));
+        light.kindleSet(L[to].wall, clamp(r / 0.05) * (1 - sstep(0.5, 0.8, r)), em.x, em.y, rad, margin);
+      } else light.kindleSet('', 0, 0, 0, 0, 0);
+      return sstep(0.3, 0.7, r);
+    };
+
+    const place = (box, squash, dropY, breath) => {
+      const sc = box.h / maxH;
+      const pk = `${box.x.toFixed(2)}|${box.y.toFixed(2)}|${box.h.toFixed(2)}|${squash.toFixed(4)}|${dropY.toFixed(2)}|${breath.toFixed(3)}`;
+      if (pk === place._k) return; place._k = pk;
+      const sq = 1 - squash;
+      // breath = cos(3 deg) foreshortening about the pack's centre line + a hair of lift
+      const bx = 1 - 0.0055 * (1 - Math.cos(breath * Math.PI)) - 0.004 * breath, by = -box.h * 0.0022 * breath;
+      turn.style.transform = `translate3d(${(box.x + box.w * (1 - bx) / 2).toFixed(2)}px, ${(box.y + dropY + by + box.h * squash).toFixed(2)}px, 0) scale(${(sc * bx * (1 + squash * 0.6)).toFixed(4)}, ${(sc * sq).toFixed(4)}) skewY(${(breath * 0.22).toFixed(3)}deg)`;
+      cast.style.transform = `translate3d(${(box.x - PADX * box.h).toFixed(2)}px, ${(box.y - PADY * box.h).toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      hit.style.transform = `translate3d(${(box.x + box.w * 0.08).toFixed(1)}px, ${(box.y + box.h * 0.06).toFixed(1)}px, 0)`;
+      hit.style.width = (box.w * 0.84).toFixed(1) + 'px'; hit.style.height = (box.h * 0.9).toFixed(1) + 'px';
+    };
+
+    const render = () => {
+      if (!slots.length) measure();
+      let u = uShown, page, pack, fl, em, pu = u, restK;
+      const cut = book.cut;
+      if (cut) {
+        const k = clamp((performance.now() - cut.t0) / CONFIG.cutMs), s = 0.45;
+        const dir = cut.to > cut.from ? 1 : -1;
+        const fa = clamp(cut.from - 1, 0, N - 1), fb = clamp(cut.to - 1, 0, N - 1);
+        const tgt = slots[cut.to];
+        const box = lerpBox(cut.box, tgt, easeInOut(k));
+        const deg = k < s ? lerp(cut.deg, dir * 90, easeIn2(k / s)) : lerp(-dir * 90, holdDeg(cut.to), easeOut3((k - s) / (1 - s)));
+        pack = { box, f: k < s ? fa : fb, deg, lift: Math.sin(Math.PI * k) * 14, squash: 0 };
+        if (k >= s && !cut.em) { cut.em = emitterOf(box); crunchSwap(); }
+        fl = { from: cut.from, to: cut.to, r: clamp((k - s + 0.05) / (1 - s - 0.02)) };
+        em = cut.em || emitterOf(box);
+        // PAGES sees the outgoing page leave, then the target assemble: never an intermediate flavour
+        const exitU = dir > 0 ? E[Math.min(4, cut.from)] : E[Math.max(0, cut.from - 1)];
+        const entryU = dir > 0 ? E[Math.max(0, cut.to - 1)] : E[Math.min(4, cut.to)];
+        pu = k < s ? lerp(cut.u0, exitU, easeIn2(k / s)) : lerp(entryU, REST[cut.to], easeOut3((k - s) / (1 - s)));
+        if (dir > 0 && k >= s) pu = Math.max(pu, entryU + 1e-4);
+        if (dir < 0 && k >= s) pu = Math.min(pu, entryU - 1e-4);
+        page = k < s ? cut.from : cut.to;
+        restK = 0;
+        if (k >= 1) { book.cut = null; uShown = book.u = REST[cut.to]; cut.done(); }
+      } else {
+        pack = packAt(u);
+        fl = floodAt(u);
+        em = emitterOf(packAt(E[fl.from]).box);
+        page = pageOf(u);
+        restK = 1 - sstep(0.02, 0.16, Math.abs(u - REST[page]));
+        if (page === 5 && u >= REST[5]) restK = 1;
+      }
+      book.u = cut ? pu : u;
+      if (!cut && page !== current + 1) { /* flavour for the loader follows the pack */ }
+      if (pack.f !== current) { current = pack.f; pump(); }
+
+      /* intro: the already-standing pack drops 6 vh with a shadow squash; the leaves settle */
+      let dropY = 0, introLift = 0, introSq = 0, leafIn = 1;
+      if (intro) {
+        const ms = intro.k != null ? intro.k * CONFIG.introMs : performance.now() - intro.t0;
+        const p = clamp((ms - 300) / 700);
+        const e = backOut(p, 1.4);
+        dropY = -(1 - e) * SH * 0.06; introLift = Math.max(0, -dropY);
+        introSq = p > 0.55 && p < 1 ? Math.sin((p - 0.55) / 0.45 * Math.PI) * 0.03 : 0;
+        leafIn = easeOut3(clamp(ms / 600));
+        book.intro = clamp(ms / CONFIG.introMs);
+        if (intro.k == null && ms >= CONFIG.introMs) { intro = null; book.intro = 1; root.classList.remove('fd-intro'); }
+      }
+      if (light._li !== leafIn) { light._li = leafIn; light.box.style.setProperty('--leaf-in', leafIn.toFixed(3)); }
+
+      /* idle life at rest: breath (cross-blended frames), lean toward the cursor, crunch squash */
+      // breath: a 5 s cycle. The turn itself stays on whole frames at rest (a held half-dissolve would ghost the label),
+      // so the +-3 deg breath is drawn as the same foreshortening on the pack's box; lean and sway use real frames.
+      const breath = Math.sin(T * Math.PI * 2 / 5) * restK;
+      let deg = pack.deg + lean * 10 * restK * (page === 5 ? 0.4 : 1);
+      if (Math.abs(pack.deg) <= 85) deg = clamp(deg, -85, 85);
+      const cr = clamp((T - crunchAt) / 0.3);
+      const crunchSq = cr < 1 ? Math.sin(cr * Math.PI) * 0.04 : 0;
+      const dir = Math.sign(deg - lastDeg) || 1; lastDeg = deg;
+      const img = drawPack(pack.f, deg, dir);
+      const sq = pack.squash + introSq + crunchSq;
+      place(pack.box, sq, dropY, breath);
+
+      /* light, wall, shadow */
+      const poolMix = applyLight(fl.from, fl.to, fl.r, em, false);
+      drawWall(fl.from, fl.to, fl.r, em, poolMix);
+      const kk = sstep(0.05, 0.9, fl.r);
+      const long = lerp(fl.from === 4 ? 1.4 : 1, fl.to === 4 ? 1.4 : 1, kk);          // Слива is dusk: longer shadows
+      drawCast(img, deg, pack.lift + introLift, pack.box.h, mix(L[fl.from].deep, L[fl.to].deep, kk), long, sq);
+      light.drift(T, scrollPos(), lean * restK, gust);
+      // on the last page PAGES' own cell shadow takes over as the pack lands (its --f-land runs tf 0.50-0.60)
+      const tfc = cut ? (cut.to === 5 ? 0.5 + 0.1 * sstep(0.8, 1, clamp((performance.now() - cut.t0) / CONFIG.cutMs)) : 0) : u - E[4];
+      const co = (1 - sstep(0.5, 0.6, tfc)).toFixed(3);
+      if (cast._o !== co) { cast._o = co; cast.style.opacity = co; }
+
+      /* hit area: only where the pack is the page's own (title + spreads) */
+      const hitOn = !cut && page < 5 && restK > 0.5;
+      if (hit._on !== hitOn) { hit._on = hitOn; hit.classList.toggle('is-on', hitOn); hit.tabIndex = hitOn ? 0 : -1; hit.setAttribute('aria-hidden', String(!hitOn)); }
+
+      setPage(page);
+      if (pu !== lastU || cut) { lastU = pu; emit(pu, page); }
+    };
+
+    /* --- thrown chips (crunch): gravity, spin, bounce on the base line, contact shadow along SUN, fade after 2.5 s --- */
+    const chipList = f => {
+      const c = A.chips && A.chips[f];
+      const arr = Array.isArray(c) ? c : (c && (c.items || c.list)) || [];
+      return arr.map(v => (v && v.src) || (typeof v === 'string' && v.includes('/') ? v : `a/chips/${f}_${v}.webp`));
+    };
+    const throwChips = () => {
+      const f = CONFIG.flavors[current];
+      const srcs = chipList(f); if (!srcs.length) return;
+      const p = book.cut ? null : packAt(uShown); if (!p) return;
+      const b = p.box, n = 5 + Math.floor(Math.random() * 3);
+      const deepC = L[book.page].deep;
+      for (let i = 0; i < n; i++) {
+        const w = b.w * (0.16 + Math.random() * 0.1);
+        const im = document.createElement('img'); im.className = 'fd-chip'; im.alt = ''; im.decoding = 'async'; im.src = srcs[(i + (Math.random() * 4 | 0)) % srcs.length];
+        im.style.width = w.toFixed(0) + 'px';
+        const sh = div('fd-chip__sh'); sh.style.width = (w * 0.9).toFixed(0) + 'px'; sh.style.height = (w * 0.26).toFixed(0) + 'px'; sh.style.backgroundColor = deepC;
+        chipsLayer.append(sh, im);
+        const side = (i % 2 ? 1 : -1) * (0.5 + Math.random());
+        chips.push({ im, sh, w, x: b.x + b.w * (0.35 + Math.random() * 0.3), y: b.y + b.h * 0.12, vx: side * b.w * (0.5 + Math.random() * 0.7), vy: -b.h * (0.75 + Math.random() * 0.55),
+                     rot: Math.random() * 360, vr: (Math.random() - 0.5) * 900, ground: b.y + b.h * (0.93 + Math.random() * 0.05), t0: T, landed: 0, bounces: 0 });
+      }
+      kick();
+    };
+    const stepChips = dt => {
+      const G = SH * 2.6;
+      for (let i = chips.length - 1; i >= 0; i--) {
+        const c = chips[i];
+        if (!c.landed) {
+          c.vy += G * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+          if (c.y >= c.ground && c.vy > 0) {
+            c.y = c.ground;
+            if (c.bounces < 1 && c.vy > SH * 0.5) { c.vy *= -0.28; c.vx *= 0.5; c.vr *= 0.4; c.bounces++; }
+            else { c.landed = T; c.vy = 0; }
+          }
+        }
+        const age = T - c.t0, life = c.landed ? T - c.landed : 0;
+        const o = c.landed ? 1 - clamp((life - 2.5) / 0.5) : clamp(age / 0.08);
+        const hgt = Math.max(0, c.ground - c.y);
+        const s = shadowFor(SUN.h.lie + hgt * 0.5);
+        c.im.style.transform = `translate3d(${(c.x - c.w / 2).toFixed(1)}px, ${(c.y - c.w * 0.45).toFixed(1)}px, 0) rotate(${c.rot.toFixed(1)}deg)`;
+        c.im.style.opacity = o.toFixed(3);
+        c.sh.style.transform = `translate3d(${(c.x - c.w * 0.45 + s.x).toFixed(1)}px, ${(c.ground - c.w * 0.02 + s.y * 0.35).toFixed(1)}px, 0) scale(${(1 + hgt / SH * 2).toFixed(3)})`;
+        c.sh.style.opacity = (o * 0.55 * (1 - clamp(hgt / (SH * 0.5)) * 0.75)).toFixed(3);
+        if (c.landed && life > 3 || c.x < -200 || c.x > SW + 200) { c.im.remove(); c.sh.remove(); chips.splice(i, 1); }
+      }
+    };
+    let activated = false;
+    const crunchSwap = () => { if (window.FDSound && !FROZEN) window.FDSound.crunch(0.6); };
+    const crunch = () => {
+      if (book.cut) return;
+      activated = true;
+      crunchAt = T;
+      throwChips();
+      if (window.FDSound) window.FDSound.crunch(1);
+      try { if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(12); } catch (e) {}
+      kick();
+    };
+    on(hit, 'click', crunch);
+
+    /* --- snap to the six rest pages (directional, on scroll idle) --- */
+    let wheelAt = -1e9, restIdx = 0, snapTimer = 0, snapAnim = null, touching = false, lastScrollU = 0, swapSeen = pageOf(book.u), thudDone = false;
+    const cancelSnap = () => { clearTimeout(snapTimer); if (snapAnim) { snapAnim.dead = true; snapAnim = null; } };
+    const tweenScroll = (y, dur, done) => {
+      cancelSnap();
+      const y0 = scrollPos();
+      if (Math.abs(y - y0) < 1) { done && done(); return; }
+      if (lenis) {
+        const me = snapAnim = { dead: false };
+        lenis.scrollTo(y, { duration: dur, easing: easeInOut, force: true, onComplete: () => { if (!me.dead) { snapAnim = null; done && done(); } } });
+        return;
+      }
+      const me = snapAnim = { dead: false }, t0 = performance.now();
+      const step = now => {
+        if (me.dead) return;
+        const k = clamp((now - t0) / (dur * 1000));
+        window.scrollTo(0, lerp(y0, y, easeInOut(k)));
+        if (k < 1) requestAnimationFrame(step); else { snapAnim = null; done && done(); }
+      };
+      requestAnimationFrame(step);
+    };
+    const snapTo = (i, fast) => {
+      const du = Math.abs(REST[i] - uOfScroll());
+      const dur = fast ? clamp(0.35 + du * 0.5, CONFIG.snap.min, CONFIG.snap.max) : clamp(0.5 + du * 0.35, 0.5, 0.9);
+      tweenScroll(yOf(REST[i]), dur, () => { restIdx = i; });
+    };
+    const maybeSnap = () => {
+      if (DEBUG.nosnap || FROZEN || book.cut || touching || snapAnim) return;
+      const y = scrollPos();
+      if (y < wrapTop - 2 || y > wrapTop + span + 2) return;            // outside the book: free scroll
+      const u = uOfScroll();
+      if (u >= REST[5] - 0.004) { restIdx = 5; return; }                  // the release zone after the last page
+      const d = u - REST[restIdx];
+      if (Math.abs(d) < 0.006) return;
+      let target = restIdx;
+      if (Math.abs(d) >= CONFIG.snap.back) {
+        if (d > 0) { target = REST.findIndex(r => r >= u - 0.15 && r > REST[restIdx]); if (target < 0) target = 5; }
+        else { target = restIdx; for (let i = REST.length - 1; i >= 0; i--) if (REST[i] <= u + 0.15 && REST[i] < REST[restIdx]) { target = i; break; } }
+      }
+      snapTo(target, true);
+    };
+    const onScroll = () => {
+      openGate(1);
+      if (!snapAnim && !(lenis && lenis.isScrolling === 'smooth' && performance.now() - wheelAt < 400)) { clearTimeout(snapTimer); snapTimer = setTimeout(maybeSnap, CONFIG.snap.idle); }
+      kick();
+    };
+    on(window, 'scroll', onScroll, { passive: true });
+    on(window, 'touchstart', () => { touching = true; cancelSnap(); }, { passive: true });
+    on(window, 'touchend', () => { touching = false; clearTimeout(snapTimer); snapTimer = setTimeout(maybeSnap, 140); }, { passive: true });
+    on(window, 'touchcancel', () => { touching = false; }, { passive: true });
+    // wheel: do not wait for the smooth-scroll tail to die, settle as soon as the wheel itself goes quiet
+    on(window, 'wheel', () => {
+      wheelAt = performance.now();
+      if (snapAnim) cancelSnap();
+      clearTimeout(snapTimer); snapTimer = setTimeout(maybeSnap, lenis ? 130 : CONFIG.snap.idle);
+    }, { passive: true });
+    // Space / PageDown / PageUp turn whole pages while the book is open
+    on(window, 'keydown', e => {
+      if (FROZEN || e.altKey || e.ctrlKey || e.metaKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable)) return;
+      if (e.key === ' ' && /BUTTON|A|SUMMARY/.test(tag)) return;
+      const y = scrollPos();
+      if (y < wrapTop - 2 || y > wrapTop + span - 2) return;
+      const fwd = e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey), back = e.key === 'PageUp' || (e.key === ' ' && e.shiftKey);
+      if (!fwd && !back) return;
+      const i = clamp(restIdx + (fwd ? 1 : -1), 0, 5);
+      if (fwd && restIdx === 5) return;                                  // let the page scroll on into the info pages
+      e.preventDefault();
+      snapTo(i, false);
+    });
+
+    /* --- time-based cut: one whip + one flood straight to the target, never an intermediate flavour --- */
+    impl.jumpTo = target => new Promise(res => {
+      const to = resolvePage(target);
+      openGate(2);
+      if (FROZEN) { res(); return; }
+      cancelSnap();
+      const cur = book.cut ? book.cut.to : pageOf(uShown);
+      const inBook = scrollPos() <= wrapTop + span + 2;
+      if (to === cur || !inBook) {
+        // same page (or the reader is below the book): just bring the page into view
+        if (!inBook) { setScroll(yOf(REST[to])); uShown = REST[to]; restIdx = to; kick(); res(); return; }
+        tweenScroll(yOf(REST[to]), 0.5, () => { restIdx = to; res(); });
+        return;
+      }
+      const p = packAt(uShown);
+      book.cut = { from: cur, to, t0: performance.now(), box: p.box, deg: p.deg, u0: uShown, em: null, done: res };
+      restIdx = to; uShown = REST[to];
+      setScroll(yOf(REST[to]));
+      current = clamp(to - 1, 0, N - 1); pump();
+      kick();
+    });
+    impl.place = p => { cancelSnap(); book.cut = null; measure(); setScroll(yOf(REST[p])); uShown = REST[p]; restIdx = p; kick(); };
+    impl.slotRect = p => {
+      const s = slots[clamp(p | 0, 0, 5)]; if (!s) return null;
+      const r = stage.getBoundingClientRect();
+      return new DOMRect(r.left + s.x, r.top + s.y, s.w, s.h);
+    };
+    impl.refresh = () => { measure(); kick(); };
+
+    // keyboard: focusing a control on a page that is not open opens that page
+    on(stage, 'focusin', e => {
+      if (FROZEN || book.cut || e.target === hit) return;
+      const cur = els();
+      const p = cur.sections.findIndex(s => s && s.contains(e.target));
+      if (p >= 0 && p !== pageOf(uShown) && Math.abs(uShown - REST[pageOf(uShown)]) < 0.2) impl.jumpTo(p);
+    });
+
+    /* --- lean --- */
+    if (FINE && !FROZEN) on(window, 'pointermove', e => { if (e.pointerType === 'mouse') { leanT = clamp((e.clientX / innerWidth - 0.5) * 2, -1, 1); kick(); } }, { passive: true });
+
+    /* --- intro: once per session, from an already-visible page --- */
+    const startIntro = () => {
+      let want = false, freeze = null;
+      if (FROZEN || DEBUG.intro === 0) want = false;
+      else if (DEBUG.intro != null && DEBUG.intro > 0 && DEBUG.intro < 1) { want = true; freeze = DEBUG.intro; }
+      else if (DEBUG.intro === 1) want = true;
+      else { try { want = !sessionStorage.getItem('fd-intro'); } catch (e) { want = true; } }
+      if (!want || scrollPos() > wrapTop + 4) return;
+      try { sessionStorage.setItem('fd-intro', '1'); } catch (e) {}
+      intro = { t0: performance.now(), k: freeze };
+      book.intro = 0;
+      root.classList.add('fd-intro');
+      const cur = els(), title = cur.title;
+      document.dispatchEvent(new CustomEvent('fd:intro', { detail: { duration: CONFIG.introMs, freeze } }));
+      if (!title || !title.animate) return;
+      const anim = (node, frames, o) => {
+        if (!node) return;
+        const a = node.animate(frames, Object.assign({ fill: 'backwards', easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }, o));
+        if (freeze != null) { a.pause(); a.currentTime = freeze * CONFIG.introMs; }
+      };
+      const h1 = $('h1', title);
+      const words = h1 ? [$('.title__w1 > span', h1) || $$(':scope > span', h1)[0], $('.title__w2 > span', h1) || $$(':scope > span', h1)[1]] : [];
+      anim(words[0], [{ transform: 'translateY(0.9em)', clipPath: 'inset(0 0 100% 0)' }, { transform: 'none', clipPath: 'inset(-20% -20% -20% -20%)' }], { duration: 700 });
+      anim(words[1], [{ transform: 'translateY(0.9em) rotate(2deg)', clipPath: 'inset(0 0 100% 0)' }, { transform: 'none', clipPath: 'inset(-20% -20% -20% -20%)' }], { duration: 760, delay: 120 });
+      $$('.title__spill .chip, .hero__chips .chip', title).forEach((c, i) =>
+        anim(c, [{ transform: 'translateY(-5vh) rotate(-8deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 420 + i * 60 }));
+      $$('.title__copy, .title__claims, .hero__copy, .hero__claims', title).forEach((c, i) =>
+        anim(c, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 900 + i * 50, easing: 'ease-out' }));
+    };
+
+    /* --- one loop: runs only while the book is on screen and the tab is visible --- */
+    const loop = () => {
+      if (running) return;
+      running = true;
+      lastNow = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+    const tick = now => {
+      if (!visible || document.hidden) { running = false; return; }
+      const dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now;
+      if (!FROZEN) {
+        T += dt;
+        if (T > nextGust) { gustAt = T; nextGust = T + 8 + Math.random() * 6; }
+        const gp = (T - gustAt) / 1.2;
+        gust = gp >= 0 && gp <= 1 ? Math.sin(gp * Math.PI) : 0;
+        lean += (leanT - lean) * 0.08;
+        if (!book.cut) {
+          const target = uOfScroll();
+          // coarse pointers: ~80 ms damping so a flick does not strobe through frames
+          const k = lenis ? 1 : 1 - Math.exp(-dt / 0.08);
+          uShown = Math.abs(target - uShown) < 0.0004 ? target : uShown + (target - uShown) * k;
+          if (uShown > 0.02) openGate(1);
+          if (active === 0 && gate === 1 && !jobs.some(j => !j.hd && j.pass <= 2)) openGate(2);
+          // sound: a crunch on every edge-on swap, a soft thud when the pack lands
+          const pg = pageOf(uShown);
+          if (pg !== swapSeen) { swapSeen = pg; if (activated || (window.FDSound && window.FDSound.enabled)) crunchSwap(); }
+          const tf = uShown - E[4];
+          if (tf >= 0.55 && !thudDone) { thudDone = true; if (window.FDSound) window.FDSound.thud(); }
+          if (tf < 0.4) thudDone = false;
+        }
+        if (chips.length) stepChips(dt);
+      }
+      render();
+      raf = requestAnimationFrame(tick);
+    };
+    let io = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; if (visible) loop(); });
+      io.observe(stage);
+    }
+    on(document, 'visibilitychange', () => { if (!document.hidden) loop(); });
+
+    /* --- keep the layout right --- */
+    let rz = 0;
+    const remeasure = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); kick(); }); };
+    on(window, 'resize', remeasure);
+    on(window, 'orientationchange', remeasure);
+    on(window, 'load', remeasure, { once: true });
+    on(window, 'pageshow', e => { if (e.persisted) { remeasure(); if (window.ScrollTrigger) window.ScrollTrigger.refresh(); } });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
+    [300, 1200].forEach(ms => setTimeout(() => { if (!ac.signal.aborted) { measure(); kick(); } }, ms));
+
+    measure();
+    if (FROZEN) { uShown = book.u; restIdx = pageOf(book.u); openGate(2); }
+    else { uShown = uOfScroll(); restIdx = REST.reduce((b, r, i) => (Math.abs(r - uShown) < Math.abs(REST[b] - uShown) ? i : b), 0); }
+    // the loader (js/loader.js) covers the first visit: the intro starts as the cover begins to dissolve
+    if (window.FDLoader && !window.FDLoader.loaded) window.FDLoader.done.then(() => { if (!ac.signal.aborted) startIntro(); });
+    else startIntro();
+    render();
+    loop();
+    let tries = 0;
+    const waitReady = () => { if (packReady || ++tries > 30) readyDone(); else setTimeout(waitReady, 50); };
+    waitReady();
+
+    return () => {
+      ac.abort(); cancelAnimationFrame(raf); cancelAnimationFrame(rz); clearTimeout(snapTimer); running = true; visible = false;
+      io && io.disconnect();
+      if (lenis) { if (lenisRaf && window.gsap) window.gsap.ticker.remove(lenisRaf); lenis.destroy(); }
+      const y = uOfScroll();
+      light.destroy(); cast.remove(); turn.remove(); chipsLayer.remove(); hit.remove();
+      wrap.parentNode.insertBefore(stage, wrap); wrap.remove();
+      stage.classList.remove('fd-stage');
+      root.classList.remove('fd-pack-ready', 'fd-intro');
+      book.cut = null; book.u = y;
+    };
+  };
+
+  /* ===== boot + rebuild on a change of layout family ===== */
+  // A family change (rotating, crossing 760 px, landscape phone, reduced motion) reloads the book on the open page:
+  // an in-place teardown left the old smooth-scroll tween fighting the new pin, a reload with the page's hash is clean
+  // (PAGES' deep links reopen #melon ... #buy).
+  let destroy = null, mode = null;
+  const boot = () => {
+    const m = family();
+    if (m === mode) return;
+    if (destroy) {
+      const sp = book.stable || 0, f = flavorOf(sp), h = f ? '#' + f : sp === 5 ? '#buy' : '';
+      // the browser must not restore the old scroll offset over the reopened page
+      try { history.scrollRestoration = 'manual'; sessionStorage.setItem('fd-reflow', '1'); } catch (e) {}
+      if (location.hash !== h) { try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) {} }
+      location.reload();
+      return;
+    }
+    mode = m;
+    setMode(m);
+    destroy = m === 'static' ? buildStatic() : buildPinned(m);
+  };
+  try { if (sessionStorage.getItem('fd-reflow')) { sessionStorage.removeItem('fd-reflow'); history.scrollRestoration = 'auto'; } } catch (e) {}
+  [mqPhone, mqLand, mqReduced].forEach(mq => (mq.addEventListener ? mq.addEventListener('change', boot) : mq.addListener(boot)));
+  boot();
+})();

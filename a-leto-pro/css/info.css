@@ -1,0 +1,455 @@
+/* Fruit Delice «Лето хрустит» · INFO LAYER (PLAN-info §8): four more pages of the same picture book.
+   I1 the one-ingredient proof · I2 how the crunch is made · I3 when to crunch · I4 FAQ · + the footer shop row.
+   Cream paper, the book's two typefaces, flavour colour as the only colour, and the book's paper leaf light laid
+   under each page (js/info.js builds it like ENGINE's makeLight). #info sits in the content band (z 21, INTERFACES §2).
+   Scoped to #info / .info-* / .info-foot. Tokens come from style.css; shadows follow one sun (--sun-x/--sun-y). */
+
+#info {
+  /* one sun (PLAN 4.0 SUN): shadows fall right and down, offset = SUN vector × object height */
+  --info-sx: var(--sun-x, .8);
+  --info-sy: var(--sun-y, .6);
+  /* shadow ink on paper, "r g b": style.css --ink-shade (cool, never khaki, PLAN R1a); older builds: --shade */
+  --info-ink-rgb: var(--ink-shade, var(--shade));
+  --info-print: clamp(7px, .62vw, 11px);         /* the book's print border */
+  --info-hair: color-mix(in srgb, var(--green) 26%, transparent);
+  --info-pad-y: clamp(76px, 12vh, 140px);
+  --info-c: var(--melon);                         /* the active flavour (js/info.js sets data-f) */
+  --info-on: var(--green);                        /* ink on that flavour */
+  position: relative;
+  z-index: 21;
+  color: var(--green);
+}
+#info[data-f="watermelon"] { --info-c: var(--watermelon); --info-on: var(--cream); }
+#info[data-f="apricot"]    { --info-c: var(--apricot); }
+#info[data-f="plum"]       { --info-c: var(--plum); --info-on: var(--cream); }
+
+#info [hidden], .info-foot [hidden] { display: none !important; }
+#info img { display: block; max-width: none; }
+
+/* ---------- a page of the book ---------- */
+.info-page { position: relative; padding: var(--info-pad-y) var(--pad); }
+.info-page + .info-page { padding-top: clamp(24px, 4vh, 56px); }
+.info-h {
+  margin: 0 0 clamp(26px, 5vh, 56px);
+  font: 800 clamp(2.75rem, 5.6vw, 5.75rem)/.94 var(--serif);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.info-h em { font-style: italic; }
+
+/* a photo print, as in the book: cream border, laid on the paper, its shadow along the sun (print height 9 px).
+   The border is a spread ring, so prints set a border-width apart read as one print with gutters (I2). */
+.info-print {
+  aspect-ratio: 4 / 5;
+  background: var(--cream-2);
+  box-shadow:
+    0 0 0 var(--info-print) var(--cream-2),
+    calc(var(--info-sx) * 9px) calc(var(--info-sy) * 9px) 6px var(--info-print) rgb(var(--info-ink-rgb) / .24),
+    calc(var(--info-sx) * 28px) calc(var(--info-sy) * 28px) 36px calc(var(--info-print) - 8px) rgb(var(--info-ink-rgb) / .14);
+}
+.info-print img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- the page's leaf light ----------
+   The book lays its paper light UNDER the content of every page (ENGINE makeLight: a multiply group of the far
+   canopy and the near branch in the paper shade, plus white sunflecks). js/info.js builds the same stack inside each
+   info page from FD_ASSETS.light and FDBook.CONFIG; the page carries its own paper so the multiply has paper to darken.
+   Each page has its own still pose of the branch, and a sun pool where its type sits (PLAN R4b). */
+#info.has-light .info-page { isolation: isolate; }
+/* pages meet in open sun: each page's leaves fade out toward its top and bottom edge (no straight seam) */
+.info-page {
+  --info-pool: linear-gradient(#000, #000);
+  --info-edge: linear-gradient(180deg, transparent 0, #000 clamp(90px, 16%, 220px), #000 calc(100% - clamp(90px, 16%, 220px)), transparent 100%);
+}
+.info-light {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict;
+  background: var(--cream) var(--info-l-grain, none);
+}
+/* the paper matches the page above: the pinned book's wall canvas is flat cream, the static book is the grained body */
+html.is-pinned .info-light { background-image: none; }
+.info-page > .fd-light ~ .info-light { display: none; }          /* the engine lights this page itself */
+.info-light__shade {
+  position: absolute; inset: 0; mix-blend-mode: multiply; opacity: var(--info-l-o, .74);
+  -webkit-mask-image: var(--info-pool), var(--info-edge); mask-image: var(--info-pool), var(--info-edge);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.info-light i {
+  position: absolute; inset: -12%;
+  -webkit-mask-size: cover; mask-size: cover; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: 50% 50%; mask-position: 50% 50%;
+  transform: var(--info-pose, none); transform-origin: 6% 4%;
+}
+.info-light__far, .info-light__near { background-color: var(--info-l-shade, #8F87AB); }
+.info-light__far { -webkit-mask-image: var(--info-l-far); mask-image: var(--info-l-far); opacity: var(--info-l-far-o, .55); }
+.info-light__near { -webkit-mask-image: var(--info-l-near); mask-image: var(--info-l-near); }
+.info-light__fleck {
+  background-color: var(--info-l-fleck-c, #FFF); opacity: var(--info-l-fo, .85);
+  -webkit-mask-image: var(--info-l-fleck); mask-image: var(--info-l-fleck);
+}
+.info-light__flecks { position: absolute; inset: 0; -webkit-mask-image: var(--info-edge); mask-image: var(--info-edge); }
+/* one branch, a different still pose per page; sun pools (transparent = no shade) behind each page's type */
+.info-one     { --info-pose: translate(-3%, -2.5%) rotate(-.6deg);
+                --info-pool: radial-gradient(46% 30% at 50% 16%, transparent 0 55%, #000 100%); }
+.info-how     { --info-pose: translate(3%, 1.5%) rotate(.5deg);
+                --info-pool: radial-gradient(34% 22% at 24% 9%, transparent 0 55%, #000 100%); }
+.info-when    { --info-pose: translate(-2%, 3%) rotate(.8deg);
+                --info-pool: radial-gradient(34% 22% at 50% 9%, transparent 0 55%, #000 100%); }
+.info-reviews { --info-pose: translate(1.5%, -1%);
+                --info-pool: radial-gradient(60% 70% at 50% 50%, transparent 0 60%, #000 100%); }
+.info-faq     { --info-pose: translate(2.5%, -3%) rotate(-.4deg);
+                --info-pool: radial-gradient(44% 70% at 63% 50%, transparent 0 62%, #000 100%),
+                             radial-gradient(26% 26% at 18% 18%, transparent 0 55%, #000 100%); }
+
+/* =====================================================================
+   I1 · «Состав — одно слово.»  Four specimens lie on the page; the page takes the colour of the one you point at.
+   ===================================================================== */
+.info-one { isolation: isolate; text-align: center; padding-bottom: clamp(48px, 8vh, 96px); }
+.info-one .info-h { margin-bottom: clamp(4px, 1.4vh, 18px); }
+
+/* the tint: one soft pool of flavour light per specimen, cross-faded (opacity only) */
+.info-one__wash {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 22%, #000 82%, transparent);
+}
+.info-one__wash i {
+  position: absolute; inset: 0; opacity: 0;
+  background:
+    radial-gradient(40% 44% at var(--x) 62%, color-mix(in oklab, var(--c) 32%, transparent), transparent 100%),
+    color-mix(in oklab, var(--c) 8%, transparent);
+  transition: opacity .6s ease;
+}
+.info-one__wash [data-f="melon"]      { --c: var(--melon);      --x: 14%; }
+.info-one__wash [data-f="watermelon"] { --c: var(--watermelon); --x: 38%; }
+.info-one__wash [data-f="apricot"]    { --c: var(--apricot);    --x: 62%; }
+.info-one__wash [data-f="plum"]       { --c: var(--plum);       --x: 86%; }
+/* the active book flavour leads, quietly */
+#info[data-f="melon"] .info-one__wash [data-f="melon"],
+#info[data-f="watermelon"] .info-one__wash [data-f="watermelon"],
+#info[data-f="apricot"] .info-one__wash [data-f="apricot"],
+#info[data-f="plum"] .info-one__wash [data-f="plum"] { opacity: .45; }
+/* hover or keyboard focus: the pointed flavour takes the page */
+#info .info-one:has(.info-spec__link:is(:hover, :focus-visible)) .info-one__wash i { opacity: 0; }
+#info .info-one:has([data-f="melon"] > .info-spec__link:is(:hover, :focus-visible)) .info-one__wash [data-f="melon"],
+#info .info-one:has([data-f="watermelon"] > .info-spec__link:is(:hover, :focus-visible)) .info-one__wash [data-f="watermelon"],
+#info .info-one:has([data-f="apricot"] > .info-spec__link:is(:hover, :focus-visible)) .info-one__wash [data-f="apricot"],
+#info .info-one:has([data-f="plum"] > .info-spec__link:is(:hover, :focus-visible)) .info-one__wash [data-f="plum"] { opacity: 1; }
+
+.info-specs {
+  list-style: none; margin: 0 auto; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(4px, 1vw, 18px);
+  max-width: 1500px;
+}
+.info-spec { min-width: 0; }
+.info-spec[data-f="melon"]      { --c: var(--melon); }
+.info-spec[data-f="watermelon"] { --c: var(--watermelon); }
+.info-spec[data-f="apricot"]    { --c: var(--apricot); }
+.info-spec[data-f="plum"]       { --c: var(--plum); }
+.info-spec__link {
+  position: relative; display: block; color: inherit; text-decoration: none;
+  padding: 0 0 clamp(10px, 1.6vh, 18px); border-radius: 24px;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the cut-out has a transparent margin: let the fruit and chips use the whole column */
+.info-spec__img {
+  width: 124%; height: auto; margin: 0 -12%; aspect-ratio: 5 / 4;
+  transform-origin: 50% 88%;
+  filter: drop-shadow(0 0 0 transparent);
+  transition: transform .55s var(--ease-out), filter .55s var(--ease-out);
+}
+.info-spec__cap {
+  display: inline-block; margin-top: -.15em; padding: .08em .3em .12em; border-radius: 999px;
+  font: 800 clamp(1.875rem, 2.7vw, 2.75rem)/1 var(--serif); letter-spacing: -.02em;
+  transition: transform .55s var(--ease-out);
+}
+/* the book's flavour gets a hand-drawn underline in its own colour */
+.info-spec__mark {
+  display: block; width: clamp(64px, 6.4vw, 112px); height: 12px; margin: 4px auto 0;
+  fill: none; stroke: var(--c, var(--green)); stroke-width: 3.4; stroke-linecap: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  transition: stroke-dashoffset .5s var(--ease-out);
+}
+#info[data-f="melon"] .info-spec[data-f="melon"] .info-spec__mark,
+#info[data-f="watermelon"] .info-spec[data-f="watermelon"] .info-spec__mark,
+#info[data-f="apricot"] .info-spec[data-f="apricot"] .info-spec__mark,
+#info[data-f="plum"] .info-spec[data-f="plum"] .info-spec__mark { stroke-dashoffset: 0; }
+
+/* lift: the cut-out comes off the page, its new shadow falls along the sun (height 16 px) */
+.info-spec__link:hover .info-spec__img,
+.info-spec__link:focus-visible .info-spec__img {
+  transform: translateY(-12px) rotate(-1.2deg) scale(1.03);
+  filter: drop-shadow(calc(var(--info-sx) * 16px) calc(var(--info-sy) * 16px) 10px rgb(var(--info-ink-rgb) / .24));
+}
+.info-spec__link:hover .info-spec__cap,
+.info-spec__link:focus-visible .info-spec__cap { transform: translateY(-3px); }
+/* the focus ring sits on the word, a pill like the book's other controls (the cut-out itself has no edge to ring) */
+.info-spec__link:focus-visible { outline: none; box-shadow: none; }
+.info-spec__link:focus-visible .info-spec__cap { outline: 3px solid var(--green); outline-offset: 3px; box-shadow: var(--ring); }
+
+/* =====================================================================
+   I2 · «Откуда хруст»  One print in three frames: same camera, same sun. The layer's one authored moment:
+   the frames develop left to right (mask wipe ≤ 560 ms each), the caption follows, the arrow draws.
+   ===================================================================== */
+.info-how .info-h, .info-steps { max-width: 1180px; margin-left: auto; margin-right: auto; }
+.info-steps {
+  list-style: none; padding: 0; margin-bottom: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--info-print);
+  rotate: -.6deg;
+}
+.info-step { position: relative; min-width: 0; }
+.info-step__cap {
+  margin: calc(var(--info-print) + clamp(14px, 2.2vh, 24px)) 0 0;
+  padding-right: 64px;
+  font: italic 500 clamp(1.5rem, 2.15vw, 2.125rem)/1.1 var(--serif);
+  text-wrap: balance;
+}
+.info-step__arrow {
+  position: absolute; right: 4px; bottom: .25em; width: 52px; height: 24px; overflow: visible;
+  fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.info-step__arrow path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+
+/* the reveal: js adds .info-reveal only with IntersectionObserver; without JS everything is simply there */
+.info-reveal .info-step__ph img {
+  -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  -webkit-mask-size: 260% 100%; mask-size: 260% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: 100% 0; mask-position: 100% 0;
+  transition: -webkit-mask-position .56s var(--ease-out) var(--d, 0ms), mask-position .56s var(--ease-out) var(--d, 0ms);
+}
+.info-reveal .info-step__cap { opacity: 0; transition: opacity .42s ease calc(var(--d, 0ms) + 160ms); }
+.info-reveal .info-step__arrow path { stroke-dashoffset: 1; transition: stroke-dashoffset .4s var(--ease-out) calc(var(--d, 0ms) + 300ms); }
+.info-reveal .info-step:nth-child(2) { --d: 380ms; }
+.info-reveal .info-step:nth-child(3) { --d: 760ms; }
+.info-reveal .info-step.is-in .info-step__ph img { -webkit-mask-position: 0 0; mask-position: 0 0; }
+.info-reveal .info-step.is-in .info-step__cap { opacity: 1; }
+.info-reveal .info-step.is-in .info-step__arrow path { stroke-dashoffset: 0; }
+.info-reveal .info-step.is-done .info-step__ph img { -webkit-mask-image: none; mask-image: none; }
+.info-reveal .info-step.is-instant * { transition: none !important; }
+
+/* =====================================================================
+   I3 · «Когда хрустеть»  Four prints laid on the page by hand, one flavour each. The heading is centred so it never
+   runs under the fixed pill at the top right.
+   ===================================================================== */
+.info-when { padding-bottom: calc(var(--info-pad-y) + clamp(24px, 4.4vw, 66px)); }
+.info-when .info-h { text-align: center; }
+.info-tiles {
+  list-style: none; margin: 0 auto; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(22px, 3.2vw, 56px);
+  max-width: 1400px;
+}
+.info-tile { min-width: 0; }
+.info-tile:nth-child(1) { rotate: -2deg; }
+.info-tile:nth-child(2) { rotate: 1.4deg; translate: 0 clamp(18px, 3.4vw, 52px); }
+.info-tile:nth-child(3) { rotate: -1deg;  translate: 0 clamp(6px, 1vw, 16px); }
+.info-tile:nth-child(4) { rotate: 2.2deg; translate: 0 clamp(24px, 4.4vw, 66px); }
+.info-tile__cap {
+  margin: calc(var(--info-print) + clamp(12px, 1.8vh, 20px)) 0 0;
+  padding-left: 2px;
+  font: italic 500 clamp(1.5rem, 2.05vw, 2.125rem)/1.1 var(--serif);
+}
+
+/* =====================================================================
+   Reviews: only with real FD_FACTS.reviews
+   ===================================================================== */
+.info-reviews .info-h, .info-reviews__list { max-width: 1240px; margin-left: auto; margin-right: auto; }
+.info-reviews__list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px clamp(24px, 4vw, 64px); }
+.info-reviews blockquote { margin: 0; font: italic 500 clamp(1.25rem, 1.8vw, 1.625rem)/1.3 var(--serif); }
+.info-reviews__by { margin: 10px 0 0; font: 500 .9375rem/1.4 var(--sans); }
+.info-reviews__by a { color: inherit; text-underline-offset: 3px; }
+
+/* =====================================================================
+   I4 · «Коротко»  Native details/summary with a drawn +/− instead of the triangle.
+   ===================================================================== */
+.info-faq {
+  display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); column-gap: clamp(32px, 6vw, 112px); align-items: start;
+  padding-inline: max(var(--pad), (100% - 1320px) / 2);
+}
+.info-faq .info-h { margin: -.06em 0 0; }
+.info-qas { border-top: 1.5px solid var(--info-hair); }
+.info-qa { border-bottom: 1.5px solid var(--info-hair); }
+.info-qa summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  min-height: 80px; padding: 12px 2px 12px 0;
+  list-style: none; cursor: pointer;
+  font: 800 clamp(1.5rem, 2.2vw, 2.125rem)/1.1 var(--serif); letter-spacing: -.012em;
+  -webkit-tap-highlight-color: transparent;
+}
+.info-qa summary::-webkit-details-marker { display: none; }
+.info-qa summary::marker { content: ""; }
+.info-qa__ico {
+  flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  border: 1.5px solid currentColor;
+  transition: background-color .3s ease, border-color .3s ease, color .3s ease;
+}
+.info-qa__ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; overflow: visible; }
+.info-qa__v { transform-box: fill-box; transform-origin: center; transition: transform .38s var(--ease-out); }
+.info-qa summary:hover .info-qa__ico { background: color-mix(in srgb, var(--info-c) 24%, transparent); }
+.info-qa[open] .info-qa__ico { background: var(--info-c); border-color: var(--info-c); color: var(--info-on); }
+.info-qa[open] .info-qa__v { transform: scaleY(0); }
+.info-qa summary:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; border-radius: 14px; box-shadow: var(--ring); }
+.info-qa__a { padding: 0 72px 26px 0; font: 500 1.125rem/1.5 var(--sans); }
+.info-qa__a p { margin: 0; max-width: 44ch; }
+.info-a { color: inherit; }
+.info-qa__a a {
+  color: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px;
+  padding: 12px 2px; margin: -12px -2px; border-radius: 8px;    /* a 44 px hit area that does not move the line */
+}
+.info-qa__a a:hover { text-decoration-color: var(--info-c); }
+.info-qa__a a:focus-visible { outline: 3px solid var(--green); outline-offset: 0; box-shadow: var(--ring); }
+.info-ext { display: inline-block; width: .8em; height: .8em; margin-left: .15em; vertical-align: -.02em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.info-nutri { border-collapse: collapse; font: 500 1.0625rem/1.4 var(--sans); font-variant-numeric: tabular-nums lining-nums; }
+.info-nutri caption { text-align: left; padding-bottom: 6px; font-weight: 700; }
+.info-nutri th, .info-nutri td { padding: 6px 0; border-top: 1px solid var(--info-hair); text-align: left; font-weight: 500; }
+.info-nutri td { padding-left: 32px; text-align: right; }
+
+/* the answer opens instead of jumping (::details-content, Chrome 131+); elsewhere it opens at once */
+@supports (interpolate-size: allow-keywords) {
+  #info { interpolate-size: allow-keywords; }
+  .info-qa::details-content {
+    block-size: 0; overflow-y: clip;
+    transition: block-size .42s var(--ease-out), content-visibility .42s allow-discrete;
+  }
+  .info-qa[open]::details-content { block-size: auto; }
+}
+
+/* =====================================================================
+   FOOTER ROW (fragment 2): the compact shop row on the green back cover
+   ===================================================================== */
+.info-foot {
+  flex: 1 1 100%; grid-column: 1 / -1; width: 100%;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px;
+  padding-bottom: 26px; margin-bottom: 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cream) 22%, transparent);
+  color: var(--cream);
+}
+.info-foot__shops { display: flex; flex-wrap: wrap; gap: 10px; }
+.info-shop {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 22px; border-radius: 999px;
+  border: 1.5px solid var(--cream); background: var(--cream); color: var(--green);
+  font: 700 .9375rem/1 var(--sans); text-decoration: none; white-space: nowrap;
+  transition: background-color .2s ease, color .2s ease;
+}
+/* wholesale is a text link, as on the book's last page (PLAN R8c) */
+.info-shop--b2b {
+  background: none; border-color: transparent; color: var(--cream); padding: 0 6px;
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px;
+}
+a.info-shop:hover { background: var(--cream-2); }
+a.info-shop--b2b:hover { background: none; text-decoration-color: var(--melon); }
+.info-shop:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; box-shadow: 0 0 0 6px var(--green); }
+/* no URL yet: a muted entry, never a dead link (PLAN R9d) */
+.info-shop.is-muted { background: transparent; color: var(--cream); border-style: dashed; border-color: color-mix(in srgb, var(--cream) 62%, transparent); }
+.info-shop--b2b.is-muted { border-color: transparent; text-decoration-style: dashed; text-decoration-color: color-mix(in srgb, var(--cream) 62%, transparent); }
+.info-shop .info-ext { width: 14px; height: 14px; margin: 0; }
+.info-shop__rate { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.info-shop__rate svg { width: 13px; height: 13px; fill: currentColor; }
+.info-foot__maker { margin: 0; font: 500 .875rem/1.45 var(--sans); max-width: 60ch; }
+
+/* =====================================================================
+   TABLET 761–1023
+   ===================================================================== */
+@media (max-width: 1023px) {
+  .info-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; max-width: 760px; }
+  .info-one__wash [data-f="melon"], .info-one__wash [data-f="apricot"] { --x: 30%; }
+  .info-one__wash [data-f="watermelon"], .info-one__wash [data-f="plum"] { --x: 70%; }
+  .info-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: clamp(40px, 6vw, 64px); max-width: 760px; }
+  .info-faq { grid-template-columns: minmax(0, 1fr); }
+  .info-faq .info-h { margin-bottom: clamp(20px, 4vh, 36px); }
+}
+
+/* =====================================================================
+   PHONES 360–760: recomposed, not squeezed
+   ===================================================================== */
+@media (max-width: 760px) {
+  #info { --info-pad-y: 64px; }
+  .info-page { padding: var(--info-pad-y) 20px; }
+  .info-page + .info-page { padding-top: 28px; }
+  .info-h { font-size: clamp(2.5rem, 12.4vw, 3.5rem); margin-bottom: 22px; }
+
+  /* phone sun pools: the type sits at the top of each page, the FAQ list fills it */
+  .info-one  { --info-pool: radial-gradient(70% 16% at 50% 12%, transparent 0 55%, #000 100%); }
+  .info-how  { --info-pool: radial-gradient(60% 10% at 34% 7%, transparent 0 55%, #000 100%); }
+  .info-when { --info-pool: radial-gradient(60% 12% at 50% 8%, transparent 0 55%, #000 100%); }
+  .info-faq  { --info-pool: radial-gradient(90% 70% at 50% 56%, transparent 0 62%, #000 100%); padding-inline: 20px; }
+
+  /* I1: a snap row, one specimen at a time; the one in view tints the page */
+  .info-one { padding-bottom: 36px; }
+  .info-one .info-h { margin-bottom: 4px; }
+  .info-specs {
+    position: relative; max-width: none;
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 76vw; gap: 0 4vw;
+    margin: 0 -20px; padding: 0 12vw 6px;
+    overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scroll-padding-inline: 12vw;
+    scrollbar-width: none;
+  }
+  .info-specs::-webkit-scrollbar { display: none; }
+  .info-spec { scroll-snap-align: center; }
+  .info-spec__img { width: 120%; margin: 0 -10%; }
+  .info-one__wash i { --x: 50% !important; }
+  .info-one[data-view] .info-one__wash i { opacity: 0; }
+  .info-one[data-view="melon"] .info-one__wash [data-f="melon"],
+  .info-one[data-view="watermelon"] .info-one__wash [data-f="watermelon"],
+  .info-one[data-view="apricot"] .info-one__wash [data-f="apricot"],
+  .info-one[data-view="plum"] .info-one__wash [data-f="plum"] { opacity: 1; }
+  .info-spec__link:hover .info-spec__img { transform: none; filter: drop-shadow(0 0 0 transparent); }
+  .info-spec__link:hover .info-spec__cap { transform: none; }
+
+  /* I2: a zigzag down the page, photo and caption side by side, an arrow down to the next frame */
+  .info-steps { grid-template-columns: minmax(0, 1fr); row-gap: 26px; rotate: none; }
+  .info-step {
+    display: grid; column-gap: 18px;
+    grid-template-columns: 58% minmax(0, 1fr); grid-template-rows: 1fr auto;
+    grid-template-areas: "ph cap" "ph arr";
+  }
+  .info-step:nth-child(even) { grid-template-columns: minmax(0, 1fr) 58%; grid-template-areas: "cap ph" "arr ph"; }
+  .info-step__ph { grid-area: ph; }
+  .info-step:nth-child(1) .info-print { rotate: -1.6deg; }
+  .info-step:nth-child(2) .info-print { rotate: 1.4deg; }
+  .info-step:nth-child(3) .info-print { rotate: -.8deg; }
+  .info-step__cap { grid-area: cap; align-self: end; margin: 0; padding: 0; font-size: 1.625rem; }
+  .info-step:nth-child(even) .info-step__cap { text-align: right; }
+  .info-step__arrow { grid-area: arr; position: static; justify-self: center; width: 50px; height: 24px; margin: 26px 0 30px; rotate: 84deg; }
+  .info-step:nth-child(even) .info-step__arrow { rotate: 96deg; scale: 1 -1; }
+  .info-reveal .info-step { --d: 0ms !important; }
+
+  /* I3: two by two, still laid by hand */
+  .info-when { padding-bottom: 72px; }
+  .info-tiles { gap: 30px 16px; }
+  .info-tile:nth-child(1) { rotate: -1.6deg; }
+  .info-tile:nth-child(2) { rotate: 1.2deg; translate: 0 18px; }
+  .info-tile:nth-child(3) { rotate: -.8deg; translate: none; }
+  .info-tile:nth-child(4) { rotate: 1.8deg; translate: 0 18px; }
+  .info-tile__cap { font-size: 1.4375rem; margin-top: calc(var(--info-print) + 10px); }
+
+  /* I4 */
+  .info-faq { padding-bottom: 72px; }
+  .info-qa summary { min-height: 68px; font-size: 1.5rem; }
+  .info-qa__ico { width: 44px; height: 44px; }
+  .info-qa__a { padding-right: 0; font-size: 1.0625rem; }
+
+  /* footer row: the two shops side by side, wholesale under them */
+  .info-foot { padding-bottom: 22px; }
+  .info-foot__shops { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .info-shop { padding: 0 14px; }
+  .info-shop--b2b { grid-column: 1 / -1; justify-self: center; }
+}
+
+/* =====================================================================
+   Reduced motion: no lifts or wipes; colour still changes; reveals are a 250 ms fade
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .info-spec__img, .info-spec__cap, .info-qa__v, .info-spec__mark { transition: none; }
+  .info-spec__link:hover .info-spec__img, .info-spec__link:focus-visible .info-spec__img { transform: none; }
+  .info-spec__link:hover .info-spec__cap, .info-spec__link:focus-visible .info-spec__cap { transform: none; }
+  .info-reveal .info-step__ph img {
+    -webkit-mask-image: none; mask-image: none;
+    opacity: 0; transition: opacity .25s ease;
+  }
+  .info-reveal .info-step.is-in .info-step__ph img { opacity: 1; }
+  .info-reveal .info-step__cap { transition: opacity .25s ease; }
+  .info-reveal .info-step__arrow path { transition: none; stroke-dashoffset: 0; }
+  .info-qa::details-content { transition: none !important; }
+}

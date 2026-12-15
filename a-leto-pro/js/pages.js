@@ -1,0 +1,406 @@
+/* Fruit Delice — «Лето хрустит» (a-leto-pro) — PAGES: the DOM side of the book.
+   - choreography of the title page, the four plates (name, line, print, heap) and the last page, as a pure function
+     of the book progress u (window.FDBook.onUpdate, so ?u= freezes it too). Transforms and opacity only;
+   - the buy pill and its sheet (a non-modal popover), shop links from FD_CONFIG.buy;
+   - the flavour switch (aria-current + sliding thumb), the status region, deep links;
+   - the static book: opacity reveals, the open page, the pill stepping aside.
+   The pack, the light, the walls, the flood, snapping, the intro and the sound are js/main.js and js/sound.js. */
+(() => {
+  'use strict';
+
+  const W = window, D = document, root = D.documentElement;
+  const CFG = W.FD_CONFIG || {};
+  const A = W.FD_ASSETS || {};
+  const COPY = CFG.copy || {};
+  const FLAVORS = CFG.flavors || ['melon', 'watermelon', 'apricot', 'plum'];
+  const $ = (s, r = D) => r.querySelector(s);
+  const $$ = (s, r = D) => [...r.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const seg = (t, a, b) => clamp((t - a) / (b - a));
+  const easeOut3 = t => 1 - Math.pow(1 - t, 3);
+  const easeOut4 = t => 1 - Math.pow(1 - t, 4);
+  const easeIn3 = t => t * t * t;
+  const easeIn2 = t => t * t;
+  const easeInOut = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const backOut = (t, s = 1.6) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+  const FROZEN = /[?&]u=/.test(location.search);
+
+  const el = {
+    top: $('.top'), ui: $('.ui'), pill: $('#pill'), pillLabel: $('.pill__label'), sheet: $('#sheet'), sheetTitle: $('#sheet-title'),
+    status: $('#status'), title: $('.title'), h1: $('.title__h'), slot: $('.title__slot'),
+    plates: FLAVORS.map(f => $(`.plate[data-flavor="${f}"]`)), finale: $('.finale'), sw: $('.switch'),
+    swBtns: $$('.switch__btn'), cells: $$('.finale__cell'), theme: $('meta[name="theme-color"]')
+  };
+  if (!el.title || el.plates.some(p => !p) || !el.finale) return;
+
+  const pinned = () => root.classList.contains('is-pinned');
+
+  /* write a custom property only when it changes (the style cache) */
+  const touched = new Set();
+  const put = (node, key, val) => {
+    const c = node._fd || (node._fd = {});
+    if (c[key] === val) return;
+    c[key] = val; node.style.setProperty(key, val); touched.add(node);
+  };
+  const num = v => (Math.abs(v) < 0.0005 ? '0' : v.toFixed(3));
+  const cls = (node, name, on) => { const k = '_c' + name; if (node[k] !== on) { node[k] = on; node.classList.toggle(name, on); } };
+
+  /* ===== numbers from the asset build (sizes and the sun are never hard-coded) ===== */
+  (() => {
+    const s = A.sun || {};
+    if (s.pack_shadow && Array.isArray(s.pack_shadow.offset)) {
+      root.style.setProperty('--pack-cast-x', String(s.pack_shadow.offset[0]));
+      root.style.setProperty('--pack-cast-y', String(s.pack_shadow.offset[1]));
+    }
+    const hb = A.hero && A.hero.shadowBox;
+    if (hb) {
+      el.title.style.setProperty('--hs-ox', hb.ox); el.title.style.setProperty('--hs-oy', hb.oy);
+      el.title.style.setProperty('--hs-sw', hb.sw); el.title.style.setProperty('--hs-sh', hb.sh);
+      if (hb.sw > 1.05) el.title.style.setProperty('--hs-wall', 1);     // the pass carries the wall shadow itself
+    }
+    FLAVORS.forEach((f, i) => {
+      const h = A.heaps && A.heaps[f], img = $('.plate__heap img', el.plates[i]);
+      if (h && img && h.w && h.h) { img.width = h.w; img.height = h.h; }
+      const p = A.photo && A.photo[f];
+      if (p && p.aspect && f === 'apricot') el.plates[i].style.setProperty('--pa', String(p.aspect));
+    });
+    // the chips of the title spill leave away from the pack
+    $$('.title__spill .chip').forEach(c => {
+      const cs = getComputedStyle(c);
+      const x = parseFloat(cs.getPropertyValue('--x')) + parseFloat(cs.getPropertyValue('--w')) / 2;
+      const y = parseFloat(cs.getPropertyValue('--y'));
+      c.style.setProperty('--fx', ((x < 50 ? -1 : 1) * (9 + Math.abs(x - 50) * 0.12)).toFixed(1) + 'vw');
+      c.style.setProperty('--fy', (y < 50 ? -9 : 5) + 'vh');
+    });
+  })();
+
+  /* =====================================================================
+     BUY: shop entries from FD_CONFIG.buy, the pill, the sheet
+     ===================================================================== */
+  const BUY = CFG.buy || {};
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const arrow = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+  const shopHTML = flavor => ['wb', 'ozon', 'b2b'].map(key => {
+    const b = BUY[key]; if (!b || !b.label) return '';
+    const url = (flavor && b.perFlavour && b.perFlavour[flavor]) || b.url || '';
+    const text = key === 'b2b' ? ' shop--text' : '';
+    if (!/^(https?:|mailto:|tel:)/i.test(url)) return `<span class="shop shop--off${text}">${esc(b.label)}</span>`;
+    const plain = b.label.replace(/ /g, ' ');
+    return `<a class="shop${text}" href="${esc(url)}" target="_blank" rel="noopener" data-shop="${key}" aria-label="${esc(plain)} (${esc(COPY.newTab || 'откроется в новой вкладке')})">${esc(b.label)}${arrow}</a>`;
+  }).join('');
+  const shopBox = $('.finale__shop'), sheetBox = $('.sheet__list');
+  if (shopBox) shopBox.innerHTML = shopHTML(null);
+
+  let pageNow = -1, flavorNow = null, opener = null, sheetFlavor;
+  const hasPopover = !!el.sheet && typeof el.sheet.showPopover === 'function';
+  const sheetOpen = () => !!el.sheet && (hasPopover ? el.sheet.matches(':popover-open') : el.sheet.classList.contains('is-open'));
+  const fillSheet = flavor => {
+    if (flavor === sheetFlavor) return;
+    sheetFlavor = flavor;
+    const names = COPY.sheet || {};
+    if (el.sheetTitle) el.sheetTitle.textContent = names[flavor] || names.default || '';
+    if (sheetBox) sheetBox.innerHTML = shopHTML(flavor);
+  };
+  const closeSheet = () => {
+    if (!sheetOpen()) return;
+    if (hasPopover) el.sheet.hidePopover(); else { el.sheet.classList.remove('is-open'); sheetClosed(); }
+  };
+  const sheetClosed = () => {
+    el.pill && el.pill.setAttribute('aria-expanded', 'false');
+    el.cells.forEach(c => c.setAttribute('aria-expanded', 'false'));
+    const a = D.activeElement;
+    if (opener && (!a || a === D.body || el.sheet.contains(a))) opener.focus({ preventScroll: true });   // focus returns, nothing scrolls
+  };
+  const openSheet = (flavor, from) => {
+    if (!el.sheet) return;
+    fillSheet(flavor || null);
+    opener = from;
+    if (hasPopover) { try { el.sheet.showPopover({ source: from }); } catch (e) { try { el.sheet.showPopover(); } catch (e2) {} } }
+    else el.sheet.classList.add('is-open');
+    from.setAttribute('aria-expanded', 'true');
+  };
+  if (el.sheet) {
+    fillSheet(null);
+    // with JS the sheet is opened in code, so that it carries the flavour on screen (the attributes are the no-JS path)
+    [el.pill, ...el.cells].forEach(b => { if (b) { b.removeAttribute('popovertarget'); b.setAttribute('aria-expanded', 'false'); } });
+    const wire = (btn, flavorOf) => {
+      let wasOpen = false;
+      btn.addEventListener('pointerdown', () => { wasOpen = sheetOpen() && opener === btn; });
+      btn.addEventListener('click', () => {
+        const mine = sheetOpen() && opener === btn;
+        if (wasOpen || mine) { wasOpen = false; closeSheet(); return; }     // a second press closes it (light dismiss already did)
+        if (sheetOpen()) closeSheet();
+        openSheet(flavorOf(), btn);
+      });
+    };
+    if (el.pill) wire(el.pill, () => flavorNow);
+    el.cells.forEach(c => wire(c, () => c.dataset.buy));
+    el.sheet.addEventListener('toggle', e => { if (e.newState === 'closed') sheetClosed(); });
+    const x = $('.sheet__close', el.sheet);
+    if (x && !hasPopover) x.addEventListener('click', closeSheet);
+    if (!hasPopover) {
+      D.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+      D.addEventListener('pointerdown', e => { if (sheetOpen() && !el.sheet.contains(e.target) && !(opener && opener.contains(e.target))) closeSheet(); });
+    }
+  }
+
+  /* =====================================================================
+     THE OPEN PAGE: pill label, switch, status region, hash, browser surfaces
+     ===================================================================== */
+  const HASH = CFG.hashes || {};
+  const idOf = p => (p >= 1 && p <= 4 ? FLAVORS[p - 1] : p === 5 ? 'buy' : '');
+  let announced = false;
+  const setPage = (page, quiet) => {
+    if (page === pageNow) return;
+    const first = pageNow < 0;
+    pageNow = page;
+    flavorNow = page >= 1 && page <= 4 ? FLAVORS[page - 1] : null;
+    const labels = COPY.pill || {};
+    if (el.pillLabel) el.pillLabel.textContent = labels[flavorNow] || labels.default || 'Где купить';
+    if (sheetOpen() && opener === el.pill) fillSheet(flavorNow);
+    el.swBtns.forEach((b, i) => { if (i === page - 1) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    if (el.sw) { if (flavorNow) el.sw.dataset.i = String(page - 1); else if (!pinned()) el.sw.removeAttribute('data-i'); }
+    // screen readers hear the page that opens (not the title page on load)
+    if (el.status && !(first && page === 0)) { el.status.textContent = (COPY.status || [])[page] || ''; announced = true; }
+    // the hash follows the pages
+    if (!FROZEN && !quiet && !(first && !location.hash)) {
+      const id = idOf(page), want = id ? '#' + id : '';
+      const have = location.hash, same = have === want || (HASH[have.slice(1).toLowerCase()] === id && id);
+      if (!same) { try { history.replaceState(history.state, '', want || location.pathname + location.search); } catch (e) {} }
+    }
+    if (!pinned()) {
+      root.dataset.page = String(page); root.dataset.flavor = flavorNow || '';
+      if (el.theme) el.theme.setAttribute('content', (CFG.walls || {})[flavorNow || 'paper'] || '#FFF6E0');
+    }
+    near(page); near(page + 1);
+  };
+
+  /* pictures of far pages wait until the book gets near them (first screen stays light) */
+  const near = page => {
+    if (page >= 1 && page <= 4) cls(el.plates[page - 1], 'is-near', true);
+    if (page >= 5) cls(el.finale, 'is-near', true);
+  };
+
+  /* =====================================================================
+     CHOREOGRAPHY: every moving part as a function of u (PLAN 4.0 windows)
+     ===================================================================== */
+  const K = () => {
+    const b = W.FDBook || {};
+    const E = Array.isArray(b.E) && b.E.length >= 5 ? b.E : [0.4, 1.8, 3.2, 4.6, 6.0];
+    return { E, D: b.D || 1.4, FIN: b.FIN || 1 };
+  };
+  let lastU = null;
+  const render = u => {
+    if (!pinned()) return;
+    lastU = u;
+    const { E, D: DD } = K();
+    const E0 = E[0];
+
+    /* title page: copy and stamp go first, then the chips, then the two words, as the pack turns edge-on */
+    const t0 = u / E0;
+    const tCopy = easeInOut(seg(t0, 0.22, 0.62));
+    put(el.title, '--t-copy', num(tCopy));
+    put(el.top, '--t-copy', num(tCopy));
+    put(el.title, '--t-spill', num(easeIn2(seg(t0, 0.34, 0.92))));
+    put(el.title, '--t-w1', num(easeIn3(seg(t0, 0.52, 1.06))));
+    put(el.title, '--t-w2', num(easeIn3(seg(t0, 0.62, 1.16))));
+    put(el.title, '--t-pool', num(1 - seg(t0, 0.5, 1.2)));
+    put(el.title, '--t-pack', u > 0.015 ? '0' : '1');
+    put(el.title, '--t-sh', num(0.92 * (1 - seg(u, 0.015, 0.1))));
+    cls(el.title, 'is-out', t0 > 0.6); cls(el.top, 'is-out', t0 > 0.6);
+
+    /* four plates */
+    for (let i = 0; i < 4; i++) {
+      const p = el.plates[i], t = (u - E[i]) / DD;
+      if (t > -1) cls(p, 'is-near', true);                         // from the previous edge-on moment on
+      if (t < 0 || t > 1.14) {                                       // off stage: everything at its start or end state
+        const s = t < 0 ? '1' : '-1';
+        put(p, '--n', s); put(p, '--no', '0'); put(p, '--l1', s); put(p, '--l2', s); put(p, '--l1o', '0'); put(p, '--l2o', '0');
+        put(p, '--pv', s); put(p, '--pa-k', '1'); put(p, '--po', '0'); put(p, '--hv', s); put(p, '--hk', '1'); put(p, '--ho', '0'); put(p, '--to', '0');
+        cls(p, 'is-on', false);
+        continue;
+      }
+      cls(p, 'is-on', true);
+      const nIn = easeOut4(seg(t, 0.045, 0.26)), nOut = easeIn3(seg(t, 0.84, 1.02));
+      put(p, '--n', num(1 - nIn - nOut)); put(p, '--no', nIn > 0 && nOut < 1 ? '1' : '0');
+      put(p, '--to', num(Math.min(seg(t, 0.04, 0.2), 1 - seg(t, 0.86, 1.0))));
+      const aIn = easeOut3(seg(t, 0.10, 0.28)), aOut = easeIn2(seg(t, 0.84, 0.98));
+      const bIn = easeOut3(seg(t, 0.16, 0.32)), bOut = easeIn2(seg(t, 0.88, 1.02));
+      put(p, '--l1', num(1 - aIn - aOut)); put(p, '--l1o', num(Math.min(aIn, 1 - aOut)));
+      put(p, '--l2', num(1 - bIn - bOut)); put(p, '--l2o', num(Math.min(bIn, 1 - bOut)));
+      const pInR = seg(t, 0.0, 0.28), pOutR = seg(t, 0.90, 1.13);   // the print starts with the flood: no frame shows the pack alone (R5c)
+      const pIn = easeOut3(pInR), pOut = easeIn3(pOutR);
+      put(p, '--pa-k', num(1 - pIn + pOut));
+      put(p, '--pv', num((1 - backOut(pInR, 1.2)) - pOut));           // the 1-2 degree settle
+      put(p, '--po', num(Math.min(clamp(pInR * 5), clamp((1 - pOutR) * 4))));
+      const hInR = seg(t, 0.03, 0.30), hOutR = seg(t, 0.90, 1.10);
+      put(p, '--hk', num(1 - backOut(hInR, 1.1) + easeIn3(hOutR)));
+      put(p, '--hv', num((1 - easeOut3(hInR)) - easeIn2(hOutR)));
+      put(p, '--ho', num(Math.min(clamp(hInR * 5), clamp((1 - hOutR) * 4))));
+    }
+
+    /* the switch is the dock of the four plates */
+    if (el.sw) cls(el.sw, 'is-on', u > E0 + 0.1 * DD && u < E[4] - 0.02);
+
+    /* last page */
+    const tf = u - E[4], f = el.finale;
+    if (u > E[3] + 0.5 * DD) cls(f, 'is-near', true);
+    for (let k = 0; k < 3; k++) {
+      const r = seg(tf, 0.05 + k * 0.08, 0.27 + k * 0.08);            // the first pack is on its way while the plum plate leaves
+      put(f, '--a' + (k + 1), num(1 - backOut(r, 1.6)));              // arrives with a visible overshoot
+      put(f, '--a' + (k + 1) + 'o', num(clamp(r * 4)));
+    }
+    put(f, '--f-land', num(seg(tf, 0.50, 0.60)));
+    put(f, '--f-nudge', num(Math.sin(Math.PI * seg(tf, 0.55, 0.72))));   // the landing nudges the neighbour
+    put(f, '--f-h', num(1 - easeOut4(seg(tf, 0.36, 0.62))));
+    put(f, '--f-u', num(easeOut3(seg(tf, 0.62, 0.80))));
+    cls(f, 'is-live', tf > 0.6);
+    put(root, '--fd-foot', num(seg(tf, 0.62, 0.82)));               // the leaf light fades into the paper at the stage's bottom edge
+  };
+
+  /* leaving the pinned book: drop every inline property the choreography wrote */
+  const clearInline = () => {
+    touched.forEach(n => { Object.keys(n._fd || {}).forEach(k => n.style.removeProperty(k)); n._fd = {}; });
+    touched.clear();
+    [el.title, el.top, el.finale, el.sw, ...el.plates].forEach(n => { if (!n) return; ['is-on', 'is-out', 'is-live'].forEach(c => { n.classList.remove(c); n['_c' + c] = undefined; }); });
+    lastU = null;
+  };
+
+  /* =====================================================================
+     TITLE: the pack's top edge sits 0.45 x-height above the baseline of «хрустит.» (measured from the real font)
+     ===================================================================== */
+  let fitRaf = 0, adjNow = 0;
+  const fitTitle = () => {
+    const w2 = $('.title__w2', el.h1);
+    if (!w2 || !el.slot || !el.slot.offsetHeight) return;
+    const cs = getComputedStyle(w2), fs = parseFloat(cs.fontSize) || 0;
+    if (!fs) return;
+    const probe = D.createElement('span');
+    probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    w2.appendChild(probe);
+    const base = probe.getBoundingClientRect().bottom;
+    probe.remove();
+    let xh = fs * 0.452;
+    try {
+      const ctx = D.createElement('canvas').getContext('2d');
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+      const m = ctx.measureText('х');
+      if (m.actualBoundingBoxAscent > fs * 0.3 && m.actualBoundingBoxAscent < fs * 0.7) xh = m.actualBoundingBoxAscent;
+    } catch (e) {}
+    const r = el.slot.getBoundingClientRect();
+    const it = parseFloat(getComputedStyle(el.title).getPropertyValue('--pk-it')) || 0.068;
+    const adj = clamp(adjNow + (base - 0.45 * xh) - (r.top + it * r.height), -fs * 0.3, fs * 0.3);
+    if (Math.abs(adj - adjNow) < 0.6) return;
+    adjNow = adj;
+    el.title.style.setProperty('--pk-adj', adj.toFixed(1) + 'px');
+    if (W.FDBook && typeof W.FDBook.refresh === 'function') { try { W.FDBook.refresh(); } catch (e) {} }
+  };
+  const queueFit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitTitle); };
+  if (D.fonts && D.fonts.ready) D.fonts.ready.then(queueFit); else W.addEventListener('load', queueFit);
+  W.addEventListener('resize', queueFit, { passive: true });
+
+  /* =====================================================================
+     STATIC BOOK: opacity reveals, the open page, the pill stepping aside while the title passes under it
+     ===================================================================== */
+  let io = null, ioPage = null, scRaf = 0;
+  const pagesList = [el.title, ...el.plates, el.finale];
+  const stepAside = () => {
+    scRaf = 0;
+    if (pinned() || !el.ui || !el.h1) return;
+    const a = el.h1.getBoundingClientRect(), b = el.ui.getBoundingClientRect();
+    // the words, not the full-width heading box
+    const words = $$('.title__w', el.h1).map(w => w.getBoundingClientRect());
+    const hit = words.some(w => w.left < b.right && w.right > b.left && w.top < b.bottom + 4 && w.bottom > b.top - 4) && a.bottom > 0;
+    cls(el.ui, 'is-hidden', hit);
+  };
+  const onScroll = () => { if (!scRaf) scRaf = requestAnimationFrame(stepAside); };
+  const staticOn = () => {
+    if (io) return;
+    if (!('IntersectionObserver' in W)) pagesList.forEach(p => p.classList.add('is-in'));
+    else {
+      io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } }),
+        { rootMargin: '0px 0px -12% 0px', threshold: 0.08 });
+      pagesList.forEach(p => io.observe(p));
+      // the open page (ENGINE reports it through fd:page too; this keeps the book working without main.js)
+      ioPage = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) setPage(pagesList.indexOf(en.target)); }),
+        { rootMargin: '-45% 0px -45% 0px' });
+      pagesList.forEach(p => ioPage.observe(p));
+    }
+    W.addEventListener('scroll', onScroll, { passive: true });
+    stepAside();
+  };
+  const staticOff = () => {
+    if (io) { io.disconnect(); io = null; }
+    if (ioPage) { ioPage.disconnect(); ioPage = null; }
+    W.removeEventListener('scroll', onScroll);
+    if (el.ui) cls(el.ui, 'is-hidden', false);
+  };
+
+  /* =====================================================================
+     NAVIGATION: switch, CTA, deep links
+     ===================================================================== */
+  const go = target => {
+    const b = W.FDBook;
+    closeSheet();
+    if (b && typeof b.jumpTo === 'function' && (pinned() || b.mode === 'static')) return Promise.resolve(b.jumpTo(target));
+    const node = target === 'buy' ? el.finale : el.plates[FLAVORS.indexOf(target)] || el.title;
+    node.scrollIntoView({ behavior: 'auto', block: 'start' });
+    setPage(pagesList.indexOf(node));
+    return Promise.resolve();
+  };
+  D.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('[data-jump]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    go(a.dataset.jump);
+  });
+  const fromHash = () => HASH[decodeURIComponent(location.hash.slice(1)).toLowerCase()];
+  W.addEventListener('hashchange', () => { const t = fromHash(); if (t && idOf(pageNow) !== t) go(t); });
+
+  /* =====================================================================
+     BOOT
+     ===================================================================== */
+  let unsub = null;
+  const applyMode = () => {
+    if (pinned()) {
+      staticOff();
+      pagesList.forEach(p => p.classList.remove('is-in'));
+      const b = W.FDBook;
+      if (b && typeof b.onUpdate === 'function') { if (!unsub) unsub = b.onUpdate(u => render(u)); if (lastU == null) render(b.u || 0); }
+      else render(0);
+    } else {
+      clearInline();
+      pagesList.forEach((p, i) => { if (i) cls(p, 'is-near', true); });
+      staticOn();
+    }
+    queueFit();
+  };
+  // below the book the sound toggle has nothing to do: it steps aside, the buy pill stays
+  D.addEventListener('fd:info', e => { if (el.ui) cls(el.ui, 'is-info', !!(e.detail && e.detail.visible)); });
+  D.addEventListener('fd:mode', applyMode);
+  D.addEventListener('fd:page', e => { if (e.detail && typeof e.detail.page === 'number') setPage(e.detail.page); });
+  W.addEventListener('pageshow', e => { if (e.persisted) { applyMode(); if (pinned() && W.FDBook) render(W.FDBook.u || 0); } });
+
+  const b0 = W.FDBook;
+  setPage(b0 && typeof b0.page === 'number' ? b0.page : 0, true);
+  applyMode();
+
+  // a deep link opens its page: #melon or #dynya, #watermelon or #arbuz, #apricot or #abrikos, #plum or #sliva, #buy
+  const target = !FROZEN && fromHash();
+  if (target) {
+    const want = target === 'buy' ? 5 : FLAVORS.indexOf(target) + 1;
+    near(want);
+    const ready = b0 && b0.ready && typeof b0.ready.then === 'function' ? b0.ready : Promise.resolve();
+    const loaded = new Promise(r => { if (D.readyState === 'complete') r(); else W.addEventListener('load', r, { once: true }); });
+    // open it once the book is ready, and make sure it stuck (smooth scroll may still be settling right after load)
+    let tries = 0;
+    const openIt = () => {
+      if (pageNow === want || ++tries > 3) return;
+      go(target).then(() => setTimeout(openIt, 700));
+    };
+    Promise.all([ready, loaded]).then(() => requestAnimationFrame(() => requestAnimationFrame(openIt)));
+  }
+  // the first plate's pictures load once the title page has painted
+  const warm = () => near(1);
+  if (D.readyState === 'complete') setTimeout(warm, 600); else W.addEventListener('load', () => setTimeout(warm, 600), { once: true });
+})();

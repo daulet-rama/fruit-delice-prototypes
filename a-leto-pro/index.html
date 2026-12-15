@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fruit Delice — фруктовые чипсы. Лето хрустит</title>
+<meta name="description" content="Тонкие фруктовые чипсы из дыни, арбуза, абрикоса и сливы. Только фрукт. 50 г.">
+<!-- SITE_URL = https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/ (also FD_CONFIG.siteUrl in js/config.js) -->
+<link rel="canonical" href="https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fruit Delice">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/">
+<meta property="og:title" content="Лето хрустит. Fruit Delice">
+<meta property="og:description" content="Тонкие фруктовые чипсы из дыни, арбуза, абрикоса и сливы. Только фрукт. 50 г.">
+<meta property="og:image" content="https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/a/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Четыре пакета Fruit Delice на светлой бумаге в тени листвы">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Лето хрустит. Fruit Delice">
+<meta name="twitter:description" content="Тонкие фруктовые чипсы из дыни, арбуза, абрикоса и сливы. Только фрукт. 50 г.">
+<meta name="twitter:image" content="https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/a/og.jpg">
+<meta name="theme-color" content="#FFF6E0">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="a/icon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="a/icon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="a/icon-180.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Brand","@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#brand","name":"Fruit Delice","logo":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/a/icon-512.png"},{"@type":"Product","@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#melon","name":"Fruit Delice. Фруктовые снеки из дыни","description":"Фруктовые чипсы из дыни, 50 г.","category":"Фруктовые чипсы","brand":{"@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#brand"},"image":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/a/pouch/front_melon.webp","weight":{"@type":"QuantitativeValue","value":50,"unitCode":"GRM"},"url":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#melon"},{"@type":"Product","@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#watermelon","name":"Fruit Delice. Фруктовые снеки из арбуза","description":"Фруктовые чипсы из арбуза, 50 г.","category":"Фруктовые чипсы","brand":{"@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#brand"},"image":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/a/pouch/front_watermelon.webp","weight":{"@type":"QuantitativeValue","value":50,"unitCode":"GRM"},"url":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#watermelon"},{"@type":"Product","@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#apricot","name":"Fruit Delice. Фруктовые снеки из абрикоса","description":"Фруктовые чипсы из абрикоса, 50 г.","category":"Фруктовые чипсы","brand":{"@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#brand"},"image":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/a/pouch/front_apricot.webp","weight":{"@type":"QuantitativeValue","value":50,"unitCode":"GRM"},"url":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#apricot"},{"@type":"Product","@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#plum","name":"Fruit Delice. Фруктовые снеки из сливы","description":"Фруктовые чипсы из сливы, 50 г.","category":"Фруктовые чипсы","brand":{"@id":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#brand"},"image":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/a/pouch/front_plum.webp","weight":{"@type":"QuantitativeValue","value":50,"unitCode":"GRM"},"url":"https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/#plum"}]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,800;1,500;1,800&family=Manrope:wght@500;700&display=swap">
+<link rel="preload" as="image" href="a/pouch/hero.webp" imagesrcset="a/pouch/hero_m.webp 600w, a/pouch/hero.webp 1200w" imagesizes="(max-width: 760px) 80vw, 38vw" fetchpriority="high">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/engine.css">
+<link rel="stylesheet" href="css/info.css">
+<style>/* every asset URL the stylesheet needs lives here, relative to the site folder */
+body { background-image: url(a/grain.webp); }
+.title__shadow { -webkit-mask-image: url(a/pouch/hero_shadow.webp); mask-image: url(a/pouch/hero_shadow.webp); }
+.title__slot::before { -webkit-mask-image: url(a/pouch/hero_sil.webp); mask-image: url(a/pouch/hero_sil.webp); }
+.plate--melon .plate__cast { -webkit-mask-image: url(a/pouch/front_melon_sil.webp); mask-image: url(a/pouch/front_melon_sil.webp); }
+.plate--watermelon .plate__cast { -webkit-mask-image: url(a/pouch/front_watermelon_sil.webp); mask-image: url(a/pouch/front_watermelon_sil.webp); }
+.plate--apricot .plate__cast { -webkit-mask-image: url(a/pouch/front_apricot_sil.webp); mask-image: url(a/pouch/front_apricot_sil.webp); }
+.plate--plum .plate__cast { -webkit-mask-image: url(a/pouch/front_plum_sil.webp); mask-image: url(a/pouch/front_plum_sil.webp); }
+.plate--melon .plate__heap-shadow { -webkit-mask-image: url(a/chips/melon_heap_shadow.webp); mask-image: url(a/chips/melon_heap_shadow.webp); }
+.plate--watermelon .plate__heap-shadow { -webkit-mask-image: url(a/chips/watermelon_heap_shadow.webp); mask-image: url(a/chips/watermelon_heap_shadow.webp); }
+.plate--apricot .plate__heap-shadow { -webkit-mask-image: url(a/chips/apricot_heap_shadow.webp); mask-image: url(a/chips/apricot_heap_shadow.webp); }
+.plate--plum .plate__heap-shadow { -webkit-mask-image: url(a/chips/plum_heap_shadow.webp); mask-image: url(a/chips/plum_heap_shadow.webp); }
+.finale__cell[data-buy="melon"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_1_sil.webp); mask-image: url(a/pouch/lineup_1_sil.webp); }
+.finale__cell[data-buy="watermelon"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_2_sil.webp); mask-image: url(a/pouch/lineup_2_sil.webp); }
+.finale__cell[data-buy="apricot"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_3_sil.webp); mask-image: url(a/pouch/lineup_3_sil.webp); }
+.finale__cell[data-buy="plum"] .finale__cast { -webkit-mask-image: url(a/pouch/lineup_4_sil.webp); mask-image: url(a/pouch/lineup_4_sil.webp); }
+@media (max-width: 760px) { .title__shadow { -webkit-mask-image: url(a/pouch/hero_shadow_m.webp); mask-image: url(a/pouch/hero_shadow_m.webp); } }
+</style>
+<script>
+  /* Layout family before first paint. Motion allowed -> the book is one pinned stage (js/main.js turns the pages);
+     reduced motion, ?static, a landscape phone or a failed script -> the static book, which stands on its own.
+     FD_BOOT.fail() is called by the CDN scripts' onerror and by the 2.5 s ceiling below. */
+  (function (w, d) {
+    var root = d.documentElement, mm = w.matchMedia;
+    var still = mm('(prefers-reduced-motion: reduce)').matches || /[?&]static\b/.test(location.search) ||
+                mm('(orientation: landscape) and (max-height: 520px)').matches;
+    root.classList.add('js', still ? 'is-static' : 'is-pinned');
+    w.FD_BOOT = {
+      failed: false,
+      fail: function () {
+        if (this.failed || (w.FDBook && w.FDBook.mode)) return;
+        this.failed = true;
+        root.classList.remove('is-pinned'); root.classList.add('is-static');
+        root.setAttribute('data-mode', 'static');
+        try { d.dispatchEvent(new CustomEvent('fd:mode', { detail: { mode: 'static' } })); } catch (e) {}
+      }
+    };
+    if (!still) setTimeout(function () { if (!w.FDBook) w.FD_BOOT.fail(); }, 2500);
+  })(window, document);
+</script>
+<script>try{sessionStorage.getItem('fd-loader')&&!/[?&](slow|freeze)=/.test(location.search)&&document.documentElement.classList.add('fdl-skip')}catch(e){}</script>
+</head>
+<body>
+<!-- FD LOADER (LOADER track) · paste right after <body>. Critical CSS + inline SVG: paints with the first HTML, needs no font, image or script to appear. Logic: js/loader.js  -->
+<style id="fdl-css">.fdl,.fdl-say{display:none}.js .fdl{display:block;position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;contain:strict;background:url(a/grain.webp),radial-gradient(70% 58% at 50% 44%,#FFFCF1,rgba(255,252,241,0) 70%),#FFF6E0;animation:fdl-x .4s 6.5s forwards}.fdl-skip .fdl{display:none}.js .fdl-say{display:block;position:fixed;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.fdl svg{display:block;overflow:visible}.fdl__lv{position:absolute;pointer-events:none;mix-blend-mode:multiply;opacity:0;will-change:transform,opacity;animation:fdl-in 1.4s .25s ease-out forwards,fdl-a 17s ease-in-out infinite alternate}.fdl__lv--a{left:-5vmin;top:-7vmin;width:max(78vmin,360px);transform-origin:0 0}.fdl__lv--b{right:-6vmin;bottom:-8vmin;width:max(60vmin,300px);transform-origin:100% 100%;animation-name:fdl-in,fdl-b;animation-duration:1.4s,21s}.fdl__ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 7vh) env(safe-area-inset-left);opacity:0;animation:fdl-ui .6s .25s cubic-bezier(.2,.7,.2,1) both}.fdl__mark{width:clamp(84px,9.8vmin,120px);height:auto}.fdl__chip{position:relative;width:clamp(118px,14.2vmin,166px);height:clamp(118px,14.2vmin,166px);margin-top:clamp(6px,1.2vmin,16px);transform-origin:50% 90%}.fdl__chip>*,.fdl__dr>*{position:absolute;left:0;top:0;width:100%;height:100%}.fdl__dr{-webkit-mask:linear-gradient(172deg,transparent 45%,#000 50%) 0 19.4%/100% 300% no-repeat;mask:linear-gradient(172deg,transparent 45%,#000 50%) 0 19.4%/100% 300% no-repeat}.fdl .fdl__ph{left:7%;top:14%;width:86%;height:75.5%;object-fit:contain;opacity:0;transition:opacity .5s}.fdl__pp{filter:grayscale(1) sepia(.6) brightness(1.14);mix-blend-mode:multiply}.fdl__pr{filter:drop-shadow(-1.2px -1.2px .6px rgba(255,243,210,.95))}.fdl__dw{transition:opacity .5s}.fdl--ph .fdl__ph{opacity:1}.fdl--ph .fdl__pp{opacity:.42}.fdl--ph .fdl__dw{opacity:0}.fdl__chip i{position:absolute;left:50%;top:50%;width:8px;height:7px;margin:-3.5px 0 0 -4px}.fdl--off .fdl__ui,.fdl--off .fdl__lv{animation:none;opacity:0}@keyframes fdl-in{to{opacity:1}}@keyframes fdl-ui{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}@keyframes fdl-a{to{transform:translate3d(1.6vmin,1.1vmin,0) rotate(2.4deg)}}@keyframes fdl-b{to{transform:translate3d(-1.4vmin,-.9vmin,0) rotate(-2deg)}}@keyframes fdl-x{to{opacity:0;visibility:hidden}}@media (prefers-reduced-motion:reduce){.fdl__lv{animation:fdl-in .6s .25s ease-out forwards}.fdl__ui{animation-name:fdl-in}.fdl__dr{-webkit-mask:none;mask:none;opacity:0}}</style>
+<div class="fdl" id="fdl" aria-hidden="true">
+<svg class="fdl__lv fdl__lv--a" viewBox="0 0 400 400"><defs><path id="fdl-l" d="M0 0C8-15 30-23 47-15 58-9 64-3 74 0 64 3 58 9 47 15 30 23 8 15 0 0Z"/><path id="fdl-l2" d="M0 0C9-11 30-17 48-11 57-7 63-2 70 0 63 2 57 7 48 11 30 17 9 11 0 0Z"/><filter id="fdl-n" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter><filter id="fdl-d" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter><filter id="fdl-f" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="20"/></filter></defs><path fill="#8F87AB" fill-rule="evenodd" opacity=".4" filter="url(#fdl-f)" d="M-190 0a190 115 0 1 0 380 0a190 115 0 1 0 -380 0ZM90 -30a140 60 0 1 0 280 0a140 60 0 1 0 -280 0ZM-100 220a70 130 0 1 0 140 0a70 130 0 1 0 -140 0ZM60 110a60 40 0 1 0 120 0a60 40 0 1 0 -120 0ZM54 46a10 7 0 1 0 20 0a10 7 0 1 0 -20 0ZM143 26a7 5 0 1 0 14 0a7 5 0 1 0 -14 0ZM20 128a8 6 0 1 0 16 0a8 6 0 1 0 -16 0ZM113 80a5 4 0 1 0 10 0a5 4 0 1 0 -10 0ZM190 52a6 4 0 1 0 12 0a6 4 0 1 0 -12 0ZM34 200a6 5 0 1 0 12 0a6 5 0 1 0 -12 0Z"/><g fill="#857DA2" opacity=".15" filter="url(#fdl-d)"><use href="#fdl-l" transform="translate(-12 42)rotate(-56)scale(0.97)"/><use href="#fdl-l" transform="translate(111 69)rotate(86)scale(0.91)"/><use href="#fdl-l" transform="translate(99 151)rotate(15)scale(0.89)"/><use href="#fdl-l" transform="translate(94 247)rotate(139)scale(0.7)"/><use href="#fdl-l2" transform="translate(226 194)rotate(36)scale(0.76)"/><use href="#fdl-l2" transform="translate(218 236)rotate(152)scale(0.95)"/></g><g fill="#7A7298" opacity=".21" filter="url(#fdl-n)"><path d="M-50 40Q150 45 300 185M40-40Q130 120 85 285M150 55Q250 5 380 60M210 110Q240 170 215 245" fill="none" stroke="#7A7298" stroke-width="2.6"/><use href="#fdl-l2" transform="translate(164 90)rotate(-21)scale(0.95)"/><use href="#fdl-l" transform="translate(255 147)rotate(78)scale(0.7)"/><use href="#fdl-l2" transform="translate(69 19)rotate(10)scale(0.7)"/><use href="#fdl-l2" transform="translate(86 69)rotate(148)scale(0.85)"/><use href="#fdl-l" transform="translate(185 41)rotate(-56)scale(1.12)"/><use href="#fdl-l2" transform="translate(239 32)rotate(53)scale(1.01)"/><use href="#fdl-l" transform="translate(299 35)rotate(-29)scale(1.1)"/><use href="#fdl-l" transform="translate(347 48)rotate(68)scale(0.86)"/><use href="#fdl-l" transform="translate(214 119)rotate(33)scale(1.01)"/><use href="#fdl-l2" transform="translate(225 159)rotate(137)scale(1.02)"/></g></svg>
+<svg class="fdl__lv fdl__lv--b" viewBox="0 0 400 400"><path fill="#8F87AB" fill-rule="evenodd" opacity=".4" filter="url(#fdl-f)" d="M230 410a190 110 0 1 0 380 0a190 110 0 1 0 -380 0ZM380 230a60 120 0 1 0 120 0a60 120 0 1 0 -120 0ZM210 420a90 40 0 1 0 180 0a90 40 0 1 0 -180 0ZM321 382a9 6 0 1 0 18 0a9 6 0 1 0 -18 0ZM389 310a7 5 0 1 0 14 0a7 5 0 1 0 -14 0ZM357 346a5 4 0 1 0 10 0a5 4 0 1 0 -10 0ZM414 360a6 4 0 1 0 12 0a6 4 0 1 0 -12 0Z"/><g fill="#857DA2" opacity=".15" filter="url(#fdl-d)"><use href="#fdl-l" transform="translate(179 374)rotate(196)scale(0.75)"/><use href="#fdl-l" transform="translate(322 151)rotate(-185)scale(0.99)"/><use href="#fdl-l2" transform="translate(309 325)rotate(-164)scale(0.7)"/><use href="#fdl-l2" transform="translate(289 265)rotate(-36)scale(0.86)"/><use href="#fdl-l2" transform="translate(286 235)rotate(-135)scale(0.65)"/><use href="#fdl-l" transform="translate(291 185)rotate(-18)scale(0.81)"/></g><g fill="#7A7298" opacity=".21" filter="url(#fdl-n)"><path d="M450 335Q300 300 150 390M440 215Q340 175 250 95M320 345Q265 255 300 155" fill="none" stroke="#7A7298" stroke-width="2.6"/><use href="#fdl-l2" transform="translate(406 327)rotate(-232)scale(0.96)"/><use href="#fdl-l" transform="translate(319 328)rotate(243)scale(0.7)"/><use href="#fdl-l" transform="translate(259 341)rotate(90)scale(0.84)"/><use href="#fdl-l" transform="translate(410 202)rotate(-218)scale(0.8)"/><use href="#fdl-l2" transform="translate(363 177)rotate(-89)scale(0.67)"/><use href="#fdl-l2" transform="translate(274 116)rotate(-100)scale(0.74)"/></g></svg>
+<div class="fdl__ui">
+<svg class="fdl__mark" viewBox="0 0 387 184"><defs><linearGradient id="fdl-k" x1="0" y1="1" x2=".35" y2="0"><stop offset="0" stop-color="#F07423"/><stop offset="1" stop-color="#F2A622"/></linearGradient></defs><path fill="#1E4602" d="M0 166l92 0q1 0 0-1l0-1q-10-3-14-5-4-2-7-5-3-4-4-6-2-4-3-9-1-6-1-32l0-26q27 0 31 1 6 1 10 4 4 3 6 5 2 3 4 8 3 5 4 9l1 3 1 1q1-2 1-34l0-32-1 0q-1 0-3 5-1 4-3 7-2 3-4 5-2 2-6 4-2 2-8 4-5 1-19 1l-13 1-1-65q38 0 43 1 6 0 10 2 5 1 9 4 5 2 9 6 5 3 10 10 5 6 7 11 3 6 4 6l1 0 1 0q0-1-5-16-5-16-8-24l-3-8-136 0 0 3q7 1 11 3 4 2 6 4 2 2 3 6 2 4 2 6 0 2 0 55 0 52-1 59-1 8-2 10 0 2-2 4-1 2-3 5-2 2-4 3-1 1-3 2-2 1-7 3-5 1-5 1l0 0zM328 181l-1-1q-7 0-15-1-9-1-16-4-8-2-13-4-5-2-8-4-4-2-10-6-7-4-19-15-13-10-18-13-4-2-9-3-4-2-11-2-8 0-12 1-5 1-9 2-4 2-8 4-4 2-10 6l-7 4q11-10 14-12 4-3 8-5 4-2 8-3 5-1 5-2 0 0 0-56 0-56 1-58l0-1q25 0 29 1 4 1 8 2 5 1 9 3 4 2 8 5 4 2 6 4 2 2 6 7 4 5 6 8 2 4 4 9 2 5 3 13 2 8 1 17 0 9-2 23-3 12-4 16l0 4 1 0q2-9 5-14 2-4 6-9 3-5 7-9 3-3 6-5 3-3 7-5 4-2 8-4l5-1q0-7-1-12-1-5-2-8-1-3-3-7-1-2-4-7-3-4-6-7-3-3-6-6-4-3-8-6-3-2-10-5-7-4-17-7-10-3-21-5-11-2-21-3-10 0-40 0l-30 0 0 3q8 2 10 4 2 2 4 4 2 3 2 5 1 2 1 50 0 47-1 50 0 2 0 6-1 2-2 8-2 4-3 8-2 2-5 6-2 4-6 8-4 4-10 9-5 4-10 7l-4 3 0 1q7-2 21-11 15-8 20-10 5-3 11-4 6-2 14-2 8 0 11 0 4 1 9 2 6 2 11 4 5 2 21 11 17 8 27 11 9 4 15 5 6 2 13 3 7 1 13 1 5 0 11 0zM386 128q-16-4-22-5-4 0-8 0-2 0-6 1-4 1-9 2-4 2-9 5-5 2-9 5-3 3-7 7-4 3-10 11-6 7-8 9-2 2-4 3l-2 1q4 0 10-1 6-1 6-1 0-1 4-1 2-1 5-3 2-1 4-2 3-1 3-1l0-1q2 0 3-1l2-2 1 0q-1 1-2 2-1 1-2 1 0 0-3 2-3 3-5 3l-1 1-1 0q0 1-3 2-3 1-5 2l-2 0-1 1-10 2q10 2 16 3 5 1 12 0 7 0 12-2 5-1 7-2 2-1 7-4 5-3 8-7 4-4 10-12 7-9 9-11 2-2 6-4l4-2z"/><path fill="url(#fdl-k)" d="M345 60l-1-1q-6 6-10 8-4 3-14 8-11 5-16 8-5 3-9 7-4 4-7 9-4 5-5 8-2 3-3 7-1 4-2 8 0 4 0 7 0 4 1 11 1 7 4 17l3 10 1 0q2-3 5-8 4-5 8-8 4-4 14-13 12-8 15-11 3-3 7-7 3-4 4-6 2-3 4-8 3-6 4-13 1-7 0-13 0-6-2-14z"/><path fill="#F07423" d="M281 165q-4-12-7-25-2-12-4-15-1-3-3-6-1-3-4-5-2-3-6-6-4-4-9-6-5-3-12-6l-8-4q-1 1-1 2 0 2 0 8 0 6 1 11 1 5 2 9 2 4 3 6 1 2 10 10 8 7 14 12 6 5 13 9 6 4 8 5 2 1 2 1z"/></svg>
+<div class="fdl__chip">
+<svg viewBox="-100 -100 200 200"><defs><path id="fdl-o" d="M84 9Q76-10 74-12 72-15 71-16L70-16Q66-26 53-43 41-59 40-59 39-60 32-60 24-60 14-64 4-68-2-69-7-71-9-71-10-70-16-67-22-64-35-59-48-54-53-50-59-47-64-45L-68-43Q-74-24-77-17-81-10-83-7L-85-3Q-84 8-83 12-81 17-80 21-78 24-75 35-72 45-71 47-69 49-63 54-57 59-47 62-38 66-32 68-26 70-16 72-7 74 1 75 10 76 25 72 40 68 49 65 58 62 60 61 61 59 64 56 66 52 67 50 69 48 69 47 70 45 72 42 74 39 75 35 75 31 84 9L84 9Z"/><path id="fdl-fl" d="M5-11Q32-7 58-14M6-5Q29 3 51 16M3-2Q28 10 47 29M-1 5Q3 26 14 46M-6 1Q-4 31 5 59M-12 2Q-17 19-23 35M-16 2Q-29 15-36 32M-20-6Q-42 0-62 13M-18-9Q-46-7-72 3M-16-14Q-38-24-61-30M-15-15Q-35-24-53-35M-13-18Q-19-33-29-45M-11-19Q-14-31-18-43M-8-23Q-8-38-5-53M-5-22Q-3-34 3-45M2-21Q9-31 19-39M5-19Q22-24 37-35"/><radialGradient id="fdl-g" cx="-8" cy="-11" r="96" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFEDB2"/><stop offset=".26" stop-color="#FDCB5E"/><stop offset=".58" stop-color="#F6A032"/><stop offset=".84" stop-color="#EC7A22"/><stop offset="1" stop-color="#C45215"/></radialGradient><radialGradient id="fdl-p" cx="-8" cy="-11" r="92" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF6DF" stop-opacity=".7"/><stop offset=".7" stop-color="#FBDDB3" stop-opacity=".85"/><stop offset="1" stop-color="#F4C691"/></radialGradient><filter id="fdl-s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.6"/></filter><filter id="fdl-t" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.3"/></filter><filter id="fdl-c" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter><filter id="fdl-b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter><clipPath id="fdl-cp"><use href="#fdl-o"/></clipPath></defs>
+<use href="#fdl-o" fill="#5B4436" opacity=".24" transform="translate(9 7)" filter="url(#fdl-s)"/><use href="#fdl-o" fill="#5B4436" opacity=".22" transform="translate(3 2.4)" filter="url(#fdl-t)"/><use class="fdl__cau" href="#fdl-o" fill="#F59A2E" opacity="0" transform="translate(12 9)" filter="url(#fdl-c)"/>
+<g><use href="#fdl-o" fill="url(#fdl-p)" stroke="#F2B072" stroke-opacity=".55" stroke-width="2"/><use href="#fdl-fl" fill="none" stroke="#EDB27A" stroke-opacity=".45" stroke-width="1.3"/></g></svg>
+<img class="fdl__ph fdl__pp" src="a/chips/apricot_1.webp" alt="" decoding="async">
+<div class="fdl__dr"><svg class="fdl__dw" viewBox="-100 -100 200 200"><use href="#fdl-o" fill="url(#fdl-g)"/><g clip-path="url(#fdl-cp)" filter="url(#fdl-b)" opacity=".5"><ellipse cx="-30" cy="-19" rx="16" ry="9" transform="rotate(30 -30 -19)" fill="#FFF0C0"/><ellipse cx="13" cy="-29" rx="13" ry="8" transform="rotate(-20 13 -29)" fill="#FFF0C0"/><ellipse cx="-8" cy="27" rx="14" ry="7" transform="rotate(10 -8 27)" fill="#FFF0C0"/><ellipse cx="46" cy="9" rx="12" ry="6" transform="rotate(60 46 9)" fill="#D9601C"/><ellipse cx="-47" cy="21" rx="11" ry="6" transform="rotate(-40 -47 21)" fill="#D9601C"/><ellipse cx="-20" cy="-44" rx="10" ry="5" transform="rotate(15 -20 -44)" fill="#D9601C"/></g><g fill="none" filter="url(#fdl-t)"><use href="#fdl-fl" stroke="#FFEFC2" stroke-opacity=".5" stroke-width="2"/><path d="M11-6Q35-3 58 2M2 4Q14 29 33 50M-11 6Q-14 25-16 44M-18 0Q-29 13-41 26M-21-11Q-38-7-54-10M-13-16Q-29-30-43-44M-9-18Q-12-31-13-44M-3-19Q5-32 15-43M2-14Q21-25 42-28" stroke="#C9521A" stroke-opacity=".35" stroke-width="1.8"/></g><use href="#fdl-o" fill="none" stroke="#B4480F" stroke-opacity=".62" stroke-width="3.4" stroke-linejoin="round"/><path d="M-31-25L-40-33M-23-34L-27-43M-45-17L-54-22" stroke="#FFFBEF" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M-74 27C-75 25-78 20-79 16S-81 9-81 5-81-3-80-7-76-15-75-18-72-25-71-28-69-35-67-37-62-42-59-44-53-48-51-49-45-52-42-54-37-56-34-57-29-59-27-60-22-62-19-63-14-67-11-68-5-68-2-67 5-65 6-65" fill="none" stroke="#FFF3CF" stroke-opacity=".5" stroke-width="5" stroke-linecap="round" filter="url(#fdl-t)"/><path d="M-74 27C-75 25-78 20-79 16S-81 9-81 5-81-3-80-7-76-15-75-18-72-25-71-28-69-35-67-37-62-42-59-44-53-48-51-49-45-52-42-54-37-56-34-57-29-59-27-60-22-62-19-63-14-67-11-68-5-68-2-67 5-65 6-65" fill="none" stroke="#FFF8E4" stroke-opacity=".7" stroke-width="1.8" stroke-linecap="round"/></svg><img class="fdl__ph fdl__pr" src="a/chips/apricot_1.webp" alt="" decoding="async"></div>
+</div>
+</div>
+</div>
+<p class="fdl-say" id="fdl-say" role="status" aria-live="polite"></p>
+<!-- /FD LOADER -->
+<a class="skip" href="#vkusy">К вкусам</a>
+
+<header class="top">
+  <a class="top__logo" href="#top" aria-label="Fruit Delice, наверх"><img src="a/logo_color.webp" alt="" width="440" height="268"></a>
+  <div class="ui">
+    <button class="sound" id="sound" type="button" aria-pressed="false">
+      <svg class="ico sound__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path class="sound__on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sound__off" d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+      <span class="sound__label">Звук хруста</span>
+    </button>
+    <button class="btn btn--pill pill" id="pill" type="button" popovertarget="sheet" aria-haspopup="dialog" aria-controls="sheet"><span class="pill__label">Где купить</span></button>
+  </div>
+  <!-- the buy sheet: a non-modal popover, under the pill on desktop and above the dock on phones -->
+  <div class="sheet" id="sheet" popover aria-labelledby="sheet-title">
+    <p class="sheet__title" id="sheet-title">Четыре вкуса, 50&nbsp;г</p>
+    <div class="sheet__list" data-buy-list>
+      <span class="shop shop--off">Wildberries</span>
+      <span class="shop shop--off">Ozon</span>
+      <span class="shop shop--off shop--text">Оптом и&nbsp;для магазинов</span>
+    </div>
+    <button class="sheet__close" type="button" popovertarget="sheet" popovertargetaction="hide" aria-label="Закрыть">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</header>
+
+<p class="sr" id="status" role="status" aria-live="polite"></p>
+
+<main class="book" id="top">
+  <div class="book__stage">
+
+    <!-- page 0: title page -->
+    <section class="title" id="title" data-page="0" aria-labelledby="title-h">
+      <h1 class="title__h" id="title-h"><span class="title__w title__w1"><span>Лето</span></span> <span class="title__w title__w2"><span>хрустит.</span></span></h1>
+      <div class="title__stage">
+        <div class="title__slot">
+          <div class="title__shadow" aria-hidden="true"></div>
+          <img class="title__pack" src="a/pouch/hero.webp" srcset="a/pouch/hero_m.webp 600w, a/pouch/hero.webp 1200w" sizes="(max-width: 760px) 80vw, 38vw" width="1200" height="1600" alt="Пакет Fruit Delice «Фруктовые снеки из дыни», 50 г" fetchpriority="high">
+        </div>
+        <!-- a spill of real chips around the base: two behind, three lying in front, one in the air -->
+        <div class="title__spill" aria-hidden="true">
+          <span class="chip chip--back chip--1"><img src="a/chips/watermelon_1.webp" width="400" height="395" alt="" decoding="async"></span>
+          <span class="chip chip--back chip--2"><img src="a/chips/plum_1.webp" width="400" height="381" alt="" decoding="async"></span>
+          <span class="chip chip--lie chip--3"><img src="a/chips/melon_1.webp" width="288" height="400" alt="" decoding="async"></span>
+          <span class="chip chip--lie chip--4"><img src="a/chips/apricot_1.webp" width="368" height="400" alt="" decoding="async"></span>
+          <span class="chip chip--lie chip--5"><img src="a/chips/melon_2.webp" width="247" height="400" alt="" decoding="async"></span>
+          <span class="chip chip--air chip--6"><img src="a/chips/apricot_2.webp" width="353" height="400" alt="" decoding="async"></span>
+        </div>
+      </div>
+      <div class="title__copy">
+        <p class="title__lead">Тонкие чипсы из&nbsp;дыни, арбуза, абрикоса и&nbsp;сливы.</p>
+        <a class="btn btn--primary title__cta" href="#melon" data-jump="melon">Выбрать вкус
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m0 0-6-6m6 6 6-6"/></svg></a>
+      </div>
+      <div class="title__claims">
+        <!-- desktop: a printed stamp; phones: a one-line strip. One of the two is display:none. -->
+        <svg class="stamp" viewBox="0 0 200 200" role="img" aria-label="Только фрукт. Без добавления сахара*. Без консервантов.">
+          <defs><path id="stamp-arc" d="M100 100m-80 0a80 80 0 1 1 160 0a80 80 0 1 1-160 0"/></defs>
+          <circle class="stamp__ring" cx="100" cy="100" r="96"/>
+          <circle class="stamp__ring stamp__ring--in" cx="100" cy="100" r="64"/>
+          <text class="stamp__text"><textPath href="#stamp-arc" startOffset="0" textLength="496" lengthAdjust="spacing">ТОЛЬКО ФРУКТ • БЕЗ ДОБАВЛЕНИЯ САХАРА* • БЕЗ КОНСЕРВАНТОВ •</textPath></text>
+          <g class="stamp__sun"><circle cx="100" cy="100" r="17"/><path d="M100 68v-13M100 145v-13M68 100H55M145 100h-13M77.4 77.4l-9.2-9.2M131.8 131.8l-9.2-9.2M77.4 122.6l-9.2 9.2M131.8 68.2l-9.2 9.2M87.8 70.4l-4.6-11.1M116.8 140.7l-4.6-11.1M70.4 112.2l-11.1 4.6M140.7 83.2l-11.1 4.6M70.4 87.8l-11.1-4.6M140.7 116.8l-11.1-4.6M112.2 70.4l4.6-11.1M83.2 140.7l4.6-11.1"/></g>
+        </svg>
+        <p class="claims claims--strip"><span>Только фрукт</span> <span>Без добавления сахара*</span> <span>Без консервантов</span></p>
+        <p class="note">*Содержит природные сахара фруктов.</p>
+      </div>
+    </section>
+
+    <!-- pages 1-4: four colour plates, one flavour each -->
+    <section class="plates" id="vkusy" aria-label="Четыре вкуса">
+
+      <article class="plate plate--melon plate--recto" id="melon" data-page="1" data-flavor="melon" data-pool="sun" aria-labelledby="n-melon">
+        <div class="plate__text">
+          <h2 class="plate__name" id="n-melon"><span>Дыня</span></h2>
+          <p class="plate__line"><span>Янтарная,</span> <span>сладкая, как&nbsp;июль</span></p>
+        </div>
+        <figure class="plate__print"><img src="a/photo/melon.webp" srcset="a/photo/melon_m.webp 900w, a/photo/melon.webp 1536w" sizes="(max-width: 760px) 58vw, 38vw" width="1536" height="1920" loading="lazy" decoding="async" alt="Дынные чипсы и ломтик дыни на светлой бумаге в тени листвы"></figure>
+        <div class="plate__slot">
+          <span class="plate__cast" aria-hidden="true"></span>
+          <img class="plate__pack" src="a/pouch/front_melon.webp" srcset="a/pouch/front_melon_m.webp 600w, a/pouch/front_melon.webp 1200w" sizes="(max-width: 760px) 80vw, 36vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из дыни, 50 г">
+        </div>
+        <div class="plate__heap">
+          <span class="plate__heap-shadow" aria-hidden="true"></span>
+          <img src="a/chips/melon_heap.webp" srcset="a/chips/melon_heap_m.webp 520w, a/chips/melon_heap.webp 686w" width="686" height="697" sizes="(max-width: 760px) 46vw, 26vw" loading="lazy" decoding="async" alt="">
+        </div>
+      </article>
+
+      <article class="plate plate--watermelon plate--verso" id="watermelon" data-page="2" data-flavor="watermelon" data-pool="shade" aria-labelledby="n-watermelon">
+        <div class="plate__text">
+          <h2 class="plate__name" id="n-watermelon"><span>Арбуз</span></h2>
+          <p class="plate__line"><span>Сочное лето,</span> <span>сухой хруст</span></p>
+        </div>
+        <figure class="plate__print"><img src="a/photo/watermelon.webp" srcset="a/photo/watermelon_m.webp 900w, a/photo/watermelon.webp 1024w" sizes="(max-width: 760px) 56vw, 33vw" width="1024" height="1536" loading="lazy" decoding="async" alt="Арбузные чипсы и ломтик арбуза на светлой бумаге"></figure>
+        <div class="plate__slot">
+          <span class="plate__cast" aria-hidden="true"></span>
+          <img class="plate__pack" src="a/pouch/front_watermelon.webp" srcset="a/pouch/front_watermelon_m.webp 600w, a/pouch/front_watermelon.webp 1200w" sizes="(max-width: 760px) 80vw, 36vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из арбуза, 50 г">
+        </div>
+        <div class="plate__heap">
+          <span class="plate__heap-shadow" aria-hidden="true"></span>
+          <img src="a/chips/watermelon_heap.webp" srcset="a/chips/watermelon_heap_m.webp 520w, a/chips/watermelon_heap.webp 744w" width="744" height="605" sizes="(max-width: 760px) 46vw, 28vw" loading="lazy" decoding="async" alt="">
+        </div>
+      </article>
+
+      <article class="plate plate--apricot plate--recto" id="apricot" data-page="3" data-flavor="apricot" data-pool="sun" aria-labelledby="n-apricot">
+        <div class="plate__text">
+          <h2 class="plate__name" id="n-apricot"><span>Абрикос</span></h2>
+          <p class="plate__line"><span>Солнечный,</span> <span>с&nbsp;кислинкой</span></p>
+        </div>
+        <figure class="plate__print"><img src="a/photo/apricot.webp" srcset="a/photo/apricot_m.webp 900w, a/photo/apricot.webp 1600w" sizes="(max-width: 760px) 86vw, 64vw" width="1600" height="1276" loading="lazy" decoding="async" alt="Абрикосовые чипсы, спелые абрикосы и листья на светлой бумаге"></figure>
+        <div class="plate__slot">
+          <span class="plate__cast" aria-hidden="true"></span>
+          <img class="plate__pack" src="a/pouch/front_apricot.webp" srcset="a/pouch/front_apricot_m.webp 600w, a/pouch/front_apricot.webp 1200w" sizes="(max-width: 760px) 80vw, 30vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из абрикоса, 50 г">
+        </div>
+        <div class="plate__heap">
+          <span class="plate__heap-shadow" aria-hidden="true"></span>
+          <img src="a/chips/apricot_heap.webp" srcset="a/chips/apricot_heap_m.webp 520w, a/chips/apricot_heap.webp 823w" width="823" height="658" sizes="(max-width: 760px) 40vw, 18vw" loading="lazy" decoding="async" alt="">
+        </div>
+      </article>
+
+      <article class="plate plate--plum plate--verso" id="plum" data-page="4" data-flavor="plum" data-pool="shade" aria-labelledby="n-plum">
+        <div class="plate__text">
+          <h2 class="plate__name" id="n-plum"><span>Слива</span></h2>
+          <p class="plate__line"><span>Сладкая,</span> <span>с&nbsp;терпкой кожицей</span></p>
+        </div>
+        <figure class="plate__print"><img src="a/photo/plum.webp" srcset="a/photo/plum_m.webp 900w, a/photo/plum.webp 1536w" sizes="(max-width: 760px) 58vw, 42vw" width="1536" height="1920" loading="lazy" decoding="async" alt="Сливовые чипсы и половинка сливы на светлой бумаге в тени листвы"></figure>
+        <div class="plate__slot">
+          <span class="plate__cast" aria-hidden="true"></span>
+          <img class="plate__pack" src="a/pouch/front_plum.webp" srcset="a/pouch/front_plum_m.webp 600w, a/pouch/front_plum.webp 1200w" sizes="(max-width: 760px) 80vw, 36vw" width="1200" height="1600" loading="lazy" decoding="async" alt="Пакет Fruit Delice из сливы, 50 г">
+        </div>
+        <div class="plate__heap">
+          <span class="plate__heap-shadow" aria-hidden="true"></span>
+          <img src="a/chips/plum_heap.webp" srcset="a/chips/plum_heap_m.webp 520w, a/chips/plum_heap.webp 823w" width="823" height="663" sizes="(max-width: 760px) 46vw, 25vw" loading="lazy" decoding="async" alt="">
+        </div>
+      </article>
+
+      <nav class="switch" aria-label="Выбрать вкус">
+        <span class="switch__thumb" aria-hidden="true"></span>
+        <a class="switch__btn" href="#melon" data-jump="melon" style="--dot:#F2A622">Дыня</a>
+        <a class="switch__btn" href="#watermelon" data-jump="watermelon" style="--dot:#E3342C">Арбуз</a>
+        <a class="switch__btn" href="#apricot" data-jump="apricot" style="--dot:#F07423">Абрикос</a>
+        <a class="switch__btn" href="#plum" data-jump="plum" style="--dot:#7B3279">Слива</a>
+      </nav>
+    </section>
+
+    <!-- page 5: last page -->
+    <section class="finale" id="buy" data-page="5" aria-labelledby="finale-h">
+      <h2 class="finale__h" id="finale-h"><span>Хочу все&nbsp;четыре</span></h2>
+      <div class="finale__row">
+        <button class="finale__cell" type="button" data-buy="melon" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить дыню">
+          <span class="finale__slot" data-f="melon"></span><span class="finale__cast" aria-hidden="true"></span>
+          <img class="finale__pack" src="a/pouch/lineup_1.webp" srcset="a/pouch/lineup_1_m.webp 360w, a/pouch/lineup_1.webp 573w" sizes="(max-width: 760px) 44vw, 17vw" width="573" height="1043" loading="lazy" decoding="async" alt="">
+        </button>
+        <button class="finale__cell" type="button" data-buy="watermelon" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить арбуз">
+          <span class="finale__slot" data-f="watermelon"></span><span class="finale__cast" aria-hidden="true"></span>
+          <img class="finale__pack" src="a/pouch/lineup_2.webp" srcset="a/pouch/lineup_2_m.webp 360w, a/pouch/lineup_2.webp 574w" sizes="(max-width: 760px) 44vw, 17vw" width="574" height="1040" loading="lazy" decoding="async" alt="">
+        </button>
+        <button class="finale__cell" type="button" data-buy="apricot" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить абрикос">
+          <span class="finale__slot" data-f="apricot"></span><span class="finale__cast" aria-hidden="true"></span>
+          <img class="finale__pack" src="a/pouch/lineup_3.webp" srcset="a/pouch/lineup_3_m.webp 360w, a/pouch/lineup_3.webp 574w" sizes="(max-width: 760px) 44vw, 17vw" width="574" height="1041" loading="lazy" decoding="async" alt="">
+        </button>
+        <button class="finale__cell" type="button" data-buy="plum" popovertarget="sheet" aria-haspopup="dialog" aria-label="Купить сливу">
+          <span class="finale__slot" data-f="plum"></span><span class="finale__cast" aria-hidden="true"></span>
+          <img class="finale__pack" src="a/pouch/lineup_4.webp" srcset="a/pouch/lineup_4_m.webp 360w, a/pouch/lineup_4.webp 573w" sizes="(max-width: 760px) 44vw, 17vw" width="573" height="1043" loading="lazy" decoding="async" alt="">
+        </button>
+      </div>
+      <div class="finale__under">
+        <p class="claims finale__claims"><span>Только фрукт</span> <span>Без добавления сахара*</span> <span>Без консервантов</span> <span>50&nbsp;г</span></p>
+        <p class="note finale__note">*Содержит природные сахара фруктов.</p>
+        <div class="finale__shop" data-buy-list>
+          <span class="shop shop--off">Wildberries</span>
+          <span class="shop shop--off">Ozon</span>
+          <span class="shop shop--off shop--text">Оптом и&nbsp;для магазинов</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- INFO-LAYER (mounted from _parts/info.html, fragment 1) -->
+<section id="info" class="info" aria-label="Подробнее о чипсах" data-f="melon">
+
+  <!-- I1 · the one-ingredient proof -->
+  <section class="info-page info-one">
+    <div class="info-one__wash" aria-hidden="true"><i data-f="melon"></i><i data-f="watermelon"></i><i data-f="apricot"></i><i data-f="plum"></i></div>
+    <h2 class="info-h">Состав&nbsp;— <em>одно слово.</em></h2>
+    <ul class="info-specs" role="list">
+      <li class="info-spec" data-f="melon">
+        <a class="info-spec__link" href="#melon" data-flavor="melon">
+          <img class="info-spec__img" src="a/info/melon_specimen_800.webp" srcset="a/info/melon_specimen_480.webp 480w, a/info/melon_specimen_800.webp 800w, a/info/melon_specimen_1000.webp 1000w" sizes="(max-width: 760px) 86vw, (max-width: 1023px) 46vw, 26vw" width="1000" height="800" loading="lazy" decoding="async" alt="Дыня в разрезе и горсть дынных чипсов">
+          <span class="info-spec__cap">Дыня.</span>
+          <svg class="info-spec__mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false"><path pathLength="1" d="M4 9.6c14-3.4 31-5.2 50-4.6 19 .6 38 1.6 62-2.6"/></svg>
+        </a>
+      </li>
+      <li class="info-spec" data-f="watermelon">
+        <a class="info-spec__link" href="#watermelon" data-flavor="watermelon">
+          <img class="info-spec__img" src="a/info/watermelon_specimen_800.webp" srcset="a/info/watermelon_specimen_480.webp 480w, a/info/watermelon_specimen_800.webp 800w, a/info/watermelon_specimen_1000.webp 1000w" sizes="(max-width: 760px) 86vw, (max-width: 1023px) 46vw, 26vw" width="1000" height="800" loading="lazy" decoding="async" alt="Ломти арбуза и горсть арбузных чипсов">
+          <span class="info-spec__cap">Арбуз.</span>
+          <svg class="info-spec__mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false"><path pathLength="1" d="M4 8.8c16-2.6 30-4.8 52-4.2 20 .5 36 2.4 60-1.4"/></svg>
+        </a>
+      </li>
+      <li class="info-spec" data-f="apricot">
+        <a class="info-spec__link" href="#apricot" data-flavor="apricot">
+          <img class="info-spec__img" src="a/info/apricot_specimen_800.webp" srcset="a/info/apricot_specimen_480.webp 480w, a/info/apricot_specimen_800.webp 800w, a/info/apricot_specimen_1000.webp 1000w" sizes="(max-width: 760px) 86vw, (max-width: 1023px) 46vw, 26vw" width="1000" height="800" loading="lazy" decoding="async" alt="Абрикос, половинка с косточкой и горсть абрикосовых чипсов">
+          <span class="info-spec__cap">Абрикос.</span>
+          <svg class="info-spec__mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false"><path pathLength="1" d="M4 10c15-4 33-5.6 52-5 18 .6 37 2 60-2.2"/></svg>
+        </a>
+      </li>
+      <li class="info-spec" data-f="plum">
+        <a class="info-spec__link" href="#plum" data-flavor="plum">
+          <img class="info-spec__img" src="a/info/plum_specimen_800.webp" srcset="a/info/plum_specimen_480.webp 480w, a/info/plum_specimen_800.webp 800w, a/info/plum_specimen_1000.webp 1000w" sizes="(max-width: 760px) 86vw, (max-width: 1023px) 46vw, 26vw" width="1000" height="800" loading="lazy" decoding="async" alt="Слива, половинка с косточкой и горсть сливовых чипсов">
+          <span class="info-spec__cap">Слива.</span>
+          <svg class="info-spec__mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false"><path pathLength="1" d="M4 9.2c17-3.2 32-4.6 51-4.2 19 .4 39 2.2 61-1.8"/></svg>
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <!-- I2 · how the crunch is made: slice + dry, nothing more (PLAN-info 8.3) -->
+  <section class="info-page info-how">
+    <h2 class="info-h">Откуда <em>хруст</em></h2>
+    <ol class="info-steps" role="list">
+      <li class="info-step">
+        <div class="info-step__ph info-print"><img src="a/info/process_1_fresh_800.webp" srcset="a/info/process_1_fresh_480.webp 480w, a/info/process_1_fresh_800.webp 800w, a/info/process_1_fresh_1200.webp 1200w" sizes="(max-width: 760px) 56vw, (max-width: 1023px) 30vw, min(25vw, 380px)" width="1200" height="1500" loading="lazy" decoding="async" alt="Спелые абрикосы, целые и половинки, на светлой бумаге"></div>
+        <p class="info-step__cap">Спелый фрукт.</p>
+        <svg class="info-step__arrow" viewBox="0 0 64 28" aria-hidden="true" focusable="false"><path pathLength="1" d="M3 19.5C15 9 33 6.5 56 13.5"/><path pathLength="1" d="M47.5 6.8 56.5 13.6 47 18.6"/></svg>
+      </li>
+      <li class="info-step">
+        <div class="info-step__ph info-print"><img src="a/info/process_2_slices_800.webp" srcset="a/info/process_2_slices_480.webp 480w, a/info/process_2_slices_800.webp 800w, a/info/process_2_slices_1200.webp 1200w" sizes="(max-width: 760px) 56vw, (max-width: 1023px) 30vw, min(25vw, 380px)" width="1200" height="1500" loading="lazy" decoding="async" alt="Абрикос, нарезанный тонкими ломтиками"></div>
+        <p class="info-step__cap">Тонкие ломтики.</p>
+        <svg class="info-step__arrow" viewBox="0 0 64 28" aria-hidden="true" focusable="false"><path pathLength="1" d="M3 19.5C15 9 33 6.5 56 13.5"/><path pathLength="1" d="M47.5 6.8 56.5 13.6 47 18.6"/></svg>
+      </li>
+      <li class="info-step">
+        <div class="info-step__ph info-print"><img src="a/info/process_3_chips_800.webp" srcset="a/info/process_3_chips_480.webp 480w, a/info/process_3_chips_800.webp 800w, a/info/process_3_chips_1200.webp 1200w" sizes="(max-width: 760px) 56vw, (max-width: 1023px) 30vw, min(25vw, 380px)" width="1200" height="1500" loading="lazy" decoding="async" alt="Абрикосовые чипсы: те же ломтики, высушенные до хруста"></div>
+        <p class="info-step__cap">Сушим до&nbsp;хруста.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- I3 · when to crunch: one flavour per moment, no pack -->
+  <section class="info-page info-when">
+    <h2 class="info-h">Когда <em>хрустеть</em></h2>
+    <ul class="info-tiles" role="list">
+      <li class="info-tile">
+        <div class="info-tile__ph info-print"><img src="a/info/occasion_road_800.webp" srcset="a/info/occasion_road_480.webp 480w, a/info/occasion_road_800.webp 800w, a/info/occasion_road_1200.webp 1200w" sizes="(max-width: 1023px) 44vw, 22vw" width="1200" height="1500" loading="lazy" decoding="async" alt="Дынные чипсы из бумажного пакета на столике у окна поезда"></div>
+        <p class="info-tile__cap">В&nbsp;дорогу</p>
+      </li>
+      <li class="info-tile">
+        <div class="info-tile__ph info-print"><img src="a/info/occasion_work_800.webp" srcset="a/info/occasion_work_480.webp 480w, a/info/occasion_work_800.webp 800w, a/info/occasion_work_1200.webp 1200w" sizes="(max-width: 1023px) 44vw, 22vw" width="1200" height="1500" loading="lazy" decoding="async" alt="Сливовые чипсы на раскрытом блокноте рядом с ноутбуком и кофе"></div>
+        <p class="info-tile__cap">На&nbsp;работу</p>
+      </li>
+      <li class="info-tile">
+        <div class="info-tile__ph info-print"><img src="a/info/occasion_tea_800.webp" srcset="a/info/occasion_tea_480.webp 480w, a/info/occasion_tea_800.webp 800w, a/info/occasion_tea_1200.webp 1200w" sizes="(max-width: 1023px) 44vw, 22vw" width="1200" height="1500" loading="lazy" decoding="async" alt="Абрикосовые чипсы на блюдце у стакана чая в подстаканнике"></div>
+        <p class="info-tile__cap">К&nbsp;чаю</p>
+      </li>
+      <li class="info-tile">
+        <div class="info-tile__ph info-print"><img src="a/info/occasion_yogurt_800.webp" srcset="a/info/occasion_yogurt_480.webp 480w, a/info/occasion_yogurt_800.webp 800w, a/info/occasion_yogurt_1200.webp 1200w" sizes="(max-width: 1023px) 44vw, 22vw" width="1200" height="1500" loading="lazy" decoding="async" alt="Миска йогурта с арбузными чипсами и ложка"></div>
+        <p class="info-tile__cap">В&nbsp;йогурт</p>
+      </li>
+    </ul>
+  </section>
+
+  <!-- Reviews · exists only when FD_FACTS.reviews holds real items (js/info.js fills it) -->
+  <section class="info-page info-reviews" data-fact="reviews" hidden>
+    <h2 class="info-h"><em>Отзывы</em></h2>
+    <ul class="info-reviews__list" role="list"></ul>
+  </section>
+
+  <!-- I4 · FAQ: native details/summary, answers collapsed (≤ 15 words each) -->
+  <section class="info-page info-faq">
+    <h2 class="info-h"><em>Коротко</em></h2>
+    <div class="info-qas">
+      <details class="info-qa">
+        <summary><span class="info-qa__q">Что внутри?</span><span class="info-qa__ico" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M4 10h12"/><path class="info-qa__v" d="M10 4v12"/></svg></span></summary>
+        <div class="info-qa__a"><p>Только фрукт. В&nbsp;пачке <span data-info-with>с&nbsp;дыней</span>&nbsp;— <span data-info-name>дыня</span>.</p></div>
+      </details>
+      <details class="info-qa">
+        <summary><span class="info-qa__q">А&nbsp;сахар?</span><span class="info-qa__ico" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M4 10h12"/><path class="info-qa__v" d="M10 4v12"/></svg></span></summary>
+        <div class="info-qa__a"><p>Не добавляем. В&nbsp;самом фрукте есть природные сахара.</p></div>
+      </details>
+      <details class="info-qa">
+        <summary><span class="info-qa__q">Это сухофрукты?</span><span class="info-qa__ico" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M4 10h12"/><path class="info-qa__v" d="M10 4v12"/></svg></span></summary>
+        <div class="info-qa__a"><p>Да, только тонкие и&nbsp;хрустящие, как чипсы.</p></div>
+      </details>
+      <details class="info-qa" data-fact="nutrition" hidden>
+        <summary><span class="info-qa__q">Калорийность?</span><span class="info-qa__ico" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M4 10h12"/><path class="info-qa__v" d="M10 4v12"/></svg></span></summary>
+        <div class="info-qa__a"><table class="info-nutri"><caption></caption><tbody></tbody></table></div>
+      </details>
+      <details class="info-qa" data-fact="shelf" hidden>
+        <summary><span class="info-qa__q">Сколько хранится?</span><span class="info-qa__ico" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M4 10h12"/><path class="info-qa__v" d="M10 4v12"/></svg></span></summary>
+        <div class="info-qa__a"><p data-fact-text></p></div>
+      </details>
+      <details class="info-qa">
+        <summary><span class="info-qa__q">Где купить?</span><span class="info-qa__ico" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M4 10h12"/><path class="info-qa__v" d="M10 4v12"/></svg></span></summary>
+        <div class="info-qa__a"><p>На&nbsp;<span class="info-a" data-shop="wb">Wildberries</span> и&nbsp;<span class="info-a" data-shop="ozon">Ozon</span>. Магазинам и&nbsp;кофейням&nbsp;— <span class="info-a" data-shop="b2b">оптом</span>.</p></div>
+      </details>
+    </div>
+  </section>
+
+</section>
+
+<footer class="foot">
+<div class="info-foot">
+  <nav class="info-foot__shops" aria-label="Где купить">
+    <span class="info-shop" data-shop="wb">Wildberries</span>
+    <span class="info-shop" data-shop="ozon">Ozon</span>
+    <span class="info-shop info-shop--b2b" data-shop="b2b" data-shop-label>Для&nbsp;магазинов</span>
+  </nav>
+  <p class="info-foot__maker" data-fact="maker" hidden></p>
+</div>
+  <img class="foot__logo" src="a/logo_light.webp" width="440" height="268" alt="Fruit Delice" loading="lazy">
+  <p class="foot__note">*Содержит природные сахара фруктов.</p>
+  <p class="foot__copy">© 2026 Fruit Delice</p>
+</footer>
+
+<script src="js/loader.js" defer></script>
+<script src="js/assets.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer onerror="FD_BOOT.fail()"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer onerror="FD_BOOT.fail()"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" defer></script>
+<script src="js/config.js" defer></script>
+<script src="js/main.js" defer></script>
+<script src="js/sound.js" defer></script>
+<script src="js/pages.js" defer></script>
+<script src="js/info.js" defer></script>
+</body>
+</html>
