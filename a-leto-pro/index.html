@@ -49,10 +49,10 @@ body { background-image: url(a/grain.webp); }
 .plate--watermelon .plate__cast i { -webkit-mask-image: url(a/pouch/front_watermelon_sil.webp); mask-image: url(a/pouch/front_watermelon_sil.webp); }
 .plate--apricot .plate__cast i { -webkit-mask-image: url(a/pouch/front_apricot_sil.webp); mask-image: url(a/pouch/front_apricot_sil.webp); }
 .plate--plum .plate__cast i { -webkit-mask-image: url(a/pouch/front_plum_sil.webp); mask-image: url(a/pouch/front_plum_sil.webp); }
-.plate--melon .plate__heap-shadow { -webkit-mask-image: url(a/chips/melon_heap_shadow.webp); mask-image: url(a/chips/melon_heap_shadow.webp); }
-.plate--watermelon .plate__heap-shadow { -webkit-mask-image: url(a/chips/watermelon_heap_shadow.webp); mask-image: url(a/chips/watermelon_heap_shadow.webp); }
-.plate--apricot .plate__heap-shadow { -webkit-mask-image: url(a/chips/apricot_heap_shadow.webp); mask-image: url(a/chips/apricot_heap_shadow.webp); }
-.plate--plum .plate__heap-shadow { -webkit-mask-image: url(a/chips/plum_heap_shadow.webp); mask-image: url(a/chips/plum_heap_shadow.webp); }
+.plate--melon.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--melon .plate__heap-shadow { -webkit-mask-image: url(a/chips/melon_heap_shadow.webp); mask-image: url(a/chips/melon_heap_shadow.webp); }
+.plate--watermelon.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--watermelon .plate__heap-shadow { -webkit-mask-image: url(a/chips/watermelon_heap_shadow.webp); mask-image: url(a/chips/watermelon_heap_shadow.webp); }
+.plate--apricot.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--apricot .plate__heap-shadow { -webkit-mask-image: url(a/chips/apricot_heap_shadow.webp); mask-image: url(a/chips/apricot_heap_shadow.webp); }
+.plate--plum.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--plum .plate__heap-shadow { -webkit-mask-image: url(a/chips/plum_heap_shadow.webp); mask-image: url(a/chips/plum_heap_shadow.webp); }
 .finale__cell[data-buy="melon"] .finale__cast i { -webkit-mask-image: url(a/pouch/lineup_1_sil.webp); mask-image: url(a/pouch/lineup_1_sil.webp); }
 .finale__cell[data-buy="watermelon"] .finale__cast i { -webkit-mask-image: url(a/pouch/lineup_2_sil.webp); mask-image: url(a/pouch/lineup_2_sil.webp); }
 .finale__cell[data-buy="apricot"] .finale__cast i { -webkit-mask-image: url(a/pouch/lineup_3_sil.webp); mask-image: url(a/pouch/lineup_3_sil.webp); }
@@ -64,6 +64,10 @@ body { background-image: url(a/grain.webp); }
   .plate--watermelon .plate__slot::after { -webkit-mask-image: url(a/pouch/front_watermelon_floor_m.webp); mask-image: url(a/pouch/front_watermelon_floor_m.webp); }
   .plate--apricot .plate__slot::after { -webkit-mask-image: url(a/pouch/front_apricot_floor_m.webp); mask-image: url(a/pouch/front_apricot_floor_m.webp); }
   .plate--plum .plate__slot::after { -webkit-mask-image: url(a/pouch/front_plum_floor_m.webp); mask-image: url(a/pouch/front_plum_floor_m.webp); }
+  .plate--melon.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--melon .plate__heap-shadow { -webkit-mask-image: url(a/chips/melon_heap_shadow_m.webp); mask-image: url(a/chips/melon_heap_shadow_m.webp); }
+  .plate--watermelon.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--watermelon .plate__heap-shadow { -webkit-mask-image: url(a/chips/watermelon_heap_shadow_m.webp); mask-image: url(a/chips/watermelon_heap_shadow_m.webp); }
+  .plate--apricot.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--apricot .plate__heap-shadow { -webkit-mask-image: url(a/chips/apricot_heap_shadow_m.webp); mask-image: url(a/chips/apricot_heap_shadow_m.webp); }
+  .plate--plum.is-pics .plate__heap-shadow, html:not(.is-pinned) .plate--plum .plate__heap-shadow { -webkit-mask-image: url(a/chips/plum_heap_shadow_m.webp); mask-image: url(a/chips/plum_heap_shadow_m.webp); }
 }
 </style>
 <script>
@@ -152,9 +156,9 @@ body { background-image: url(a/grain.webp); }
         <div class="title__spill" aria-hidden="true">
           <span class="chip chip--back chip--1"><img src="a/chips/watermelon_1.webp" width="400" height="395" alt="" decoding="async"></span>
           <span class="chip chip--back chip--2"><img src="a/chips/plum_1.webp" width="400" height="381" alt="" decoding="async"></span>
-          <span class="chip chip--lie chip--3"><img src="a/chips/melon_1.webp" width="288" height="400" alt="" decoding="async"></span>
+          <span class="chip chip--lie chip--3"><img src="a/chips/melon_1.webp" width="400" height="198" alt="" decoding="async"></span>
           <span class="chip chip--lie chip--4"><img src="a/chips/apricot_1.webp" width="368" height="400" alt="" decoding="async"></span>
-          <span class="chip chip--lie chip--5"><img src="a/chips/melon_2.webp" width="247" height="400" alt="" decoding="async"></span>
+          <span class="chip chip--lie chip--5"><img src="a/chips/melon_2.webp" width="361" height="251" alt="" decoding="async"></span>
           <span class="chip chip--air chip--6"><img src="a/chips/apricot_2.webp" width="353" height="400" alt="" decoding="async"></span>
         </div>
       </div>
@@ -192,7 +196,7 @@ body { background-image: url(a/grain.webp); }
         </div>
         <div class="plate__heap">
           <span class="plate__heap-shadow" aria-hidden="true"></span>
-          <img src="a/chips/melon_heap.webp" srcset="a/chips/melon_heap_m.webp 520w, a/chips/melon_heap.webp 1000w" width="1000" height="674" sizes="(max-width: 760px) 46vw, 26vw" loading="lazy" decoding="async" alt="">
+          <img src="a/chips/melon_heap.webp" srcset="a/chips/melon_heap_m.webp 520w, a/chips/melon_heap.webp 1000w" width="1000" height="676" sizes="(max-width: 760px) 40vw, 26vw" loading="lazy" decoding="async" alt="">
         </div>
       </article>
 
@@ -208,7 +212,7 @@ body { background-image: url(a/grain.webp); }
         </div>
         <div class="plate__heap">
           <span class="plate__heap-shadow" aria-hidden="true"></span>
-          <img src="a/chips/watermelon_heap.webp" srcset="a/chips/watermelon_heap_m.webp 520w, a/chips/watermelon_heap.webp 959w" width="959" height="620" sizes="(max-width: 760px) 46vw, 28vw" loading="lazy" decoding="async" alt="">
+          <img src="a/chips/watermelon_heap.webp" srcset="a/chips/watermelon_heap_m.webp 520w, a/chips/watermelon_heap.webp 959w" width="959" height="620" sizes="(max-width: 760px) 40vw, 28vw" loading="lazy" decoding="async" alt="">
         </div>
       </article>
 
@@ -240,7 +244,7 @@ body { background-image: url(a/grain.webp); }
         </div>
         <div class="plate__heap">
           <span class="plate__heap-shadow" aria-hidden="true"></span>
-          <img src="a/chips/plum_heap.webp" srcset="a/chips/plum_heap_m.webp 520w, a/chips/plum_heap.webp 1000w" width="1000" height="754" sizes="(max-width: 760px) 46vw, 25vw" loading="lazy" decoding="async" alt="">
+          <img src="a/chips/plum_heap.webp" srcset="a/chips/plum_heap_m.webp 520w, a/chips/plum_heap.webp 1000w" width="1000" height="754" sizes="(max-width: 760px) 40vw, 25vw" loading="lazy" decoding="async" alt="">
         </div>
       </article>
 
@@ -431,6 +435,7 @@ body { background-image: url(a/grain.webp); }
 <script src="js/assets.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer onerror="FD_BOOT.fail()"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer onerror="FD_BOOT.fail()"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/Observer.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" defer></script>
 <script src="js/config.js" defer></script>
 <script src="js/main.js" defer></script>

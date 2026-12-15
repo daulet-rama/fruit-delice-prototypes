@@ -236,6 +236,15 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
   mix-blend-mode: multiply; translate: calc(var(--pack-cast-x) * var(--H)) calc(var(--pack-cast-y) * var(--H));
   filter: blur(calc(var(--H) * .05));
 }
+/* the penumbra of the pack's upper right corner: the wall shadow starts here, down the sun from the top edge, and its
+   soft rim reaches the feet of the letters that stand right of the pack, so the word carries the pack's shade (R4c).
+   Same ink, same multiply and the same fade as the shadow pass; position and size are fractions of the pack frame. */
+.title__slot::before {
+  content: ""; position: absolute; z-index: 22; pointer-events: none;
+  left: calc(70% + var(--pack-cast-x) * 30%); top: calc(2% + var(--pack-cast-y) * 8%); width: 34%; height: 14%;
+  background: radial-gradient(closest-side, rgb(var(--ink-shade) / .46), rgb(var(--ink-shade) / .3) 46%, rgb(var(--ink-shade) / 0));
+  mix-blend-mode: multiply; opacity: var(--t-sh, .92);
+}
 .title__cast i, .plate__cast i, .finale__cast i {
   position: absolute; inset: 0;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
@@ -249,9 +258,9 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 .chip img { width: 100%; height: auto; rotate: var(--r, 0deg); }
 .chip--1 { --x: -31%; --y: 84%;   --w: 21%; --r: -14deg; }
 .chip--2 { --x: 93%;  --y: 83.5%; --w: 18%; --r: 20deg; }
-.chip--3 { --x: 4%;   --y: 85%;   --w: 15%; --r: 76deg; }
+.chip--3 { --x: 2%;   --y: 84%;   --w: 20%; --r: 76deg; }
 .chip--4 { --x: 78%;  --y: 86.5%; --w: 16%; --r: -10deg; }
-.chip--5 { --x: 113%; --y: 86.5%; --w: 11%; --r: -62deg; }
+.chip--5 { --x: 112%; --y: 85.5%; --w: 15%; --r: -62deg; }
 .chip--6 { --x: 101%; --y: 17%;   --w: 15%; --r: -20deg; }
 /* a chip never comes within 24 px of the CTA or of the stamp and its footnote: it tucks in toward the pack instead */
 .chip--1 { --xmin: var(--cl); }
@@ -490,6 +499,9 @@ html:not(.is-pinned) .switch { margin-top: calc(-72px - var(--margin) - 6px); ma
 }
 .foot__logo { width: 150px; height: auto; margin-right: auto; }
 .foot p { margin: 0; }
+/* like the info layer (info.css), the footer stays out of layout until the engine has built the scroll track: before
+   that it stands right under the first screen and its logo would be fetched with it */
+html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
 /* the footnote never stands alone: the claim it belongs to sits right above it */
 .foot__legal { text-align: right; }
 .foot__claims { font-size: .75rem; margin-bottom: 4px; opacity: .92; }
@@ -572,9 +584,9 @@ html:not(.is-pinned) .switch { margin-top: calc(-72px - var(--margin) - 6px); ma
 .is-pinned .finale { pointer-events: none; --a1: 1; --a2: 1; --a3: 1; --a1o: 0; --a2o: 0; --a3o: 0; --f-h: 1; --f-u: 0; --f-land: 0; --f-nudge: 0; }
 .is-pinned .finale.is-live :is(.finale__cell, .finale__shop) { pointer-events: auto; }
 .is-pinned .finale__h span { translate: 0 calc(var(--f-h) * 150%); }
-.is-pinned .finale__cell:nth-child(1) { --a: var(--a1); --ao: var(--a1o); }
-.is-pinned .finale__cell:nth-child(2) { --a: var(--a2); --ao: var(--a2o); }
-.is-pinned .finale__cell:nth-child(3) { --a: var(--a3); --ao: var(--a3o); }
+.is-pinned .finale__cell:nth-child(1) { --a: calc(var(--a1) * var(--d1, 1)); --ao: var(--a1o); }   /* --d: 1 rises from below, -1 drops in from above (pages.js lineupStarts) */
+.is-pinned .finale__cell:nth-child(2) { --a: calc(var(--a2) * var(--d2, 1)); --ao: var(--a2o); }
+.is-pinned .finale__cell:nth-child(3) { --a: calc(var(--a3) * var(--d3, 1)); --ao: var(--a3o); }
 .is-pinned .finale__cell:nth-child(4) { --a: 0; --ao: 0; }
 .is-pinned .finale__cell :is(.finale__pack, .finale__cast) { translate: 0 calc(var(--a) * 100vh); }
 .is-pinned .finale__cell .finale__cast { translate: calc(var(--pack-cast-x) * var(--pkh) * .55) calc(var(--pack-cast-y) * var(--pkh) * .55 + var(--a) * 100vh); }
@@ -630,7 +642,7 @@ html:not(.is-pinned) .switch { margin-top: calc(-72px - var(--margin) - 6px); ma
   .title__claims .claims--strip span:not(:last-child)::after { margin: 0 .06em 0 .26em; }
   .chip--1 { --x: -5%;  --y: 82%;   --w: 19%; }
   .chip--2 { --x: 89%;  --y: 83.5%; --w: 15%; }
-  .chip--3 { --x: 9%;   --y: 86%;   --w: 13%; }
+  .chip--3 { --x: 8%;   --y: 85%;   --w: 17%; }
   .chip--4 { --x: 77%;  --y: 87.5%; --w: 14%; }
   .chip--5 { display: none; }
   .chip--6 { --x: 87%;  --y: 21%;   --w: 14%; }

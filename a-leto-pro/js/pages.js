@@ -169,17 +169,31 @@
       if (!same) { try { history.replaceState(history.state, '', want || location.pathname + location.search); } catch (e) {} }
     }
     if (!pinned()) {
-      root.dataset.page = String(page); root.dataset.flavor = flavorNow || '';
+      root.dataset.page = String(Math.min(page, 5)); root.dataset.flavor = flavorNow || '';
       if (el.theme) el.theme.setAttribute('content', (CFG.walls || {})[flavorNow || 'paper'] || '#FFF6E0');
     }
     near(page); near(page + 1);
   };
 
   /* pictures of far pages wait until the book gets near them (first screen stays light) */
+  /* .is-near shows a page's pictures (ENGINE also sets it for a moment on every page while it measures); .is-pics is
+     PAGES' own mark and carries the heap shadow's mask, so that file is fetched only for a page the reader gets near.
+     On phones the first plate waits for the first touch, key or scroll, or for a quiet moment after the intro: the
+     first screen stays inside its byte budget and the next page is still there before the first swipe ends. */
+  const PHONE_MQ = W.matchMedia('(max-width: 760px)');
+  let warm1 = !PHONE_MQ.matches;
+  const setNear = n => { cls(n, 'is-near', true); cls(n, 'is-pics', true); };
   const near = page => {
-    if (page >= 1 && page <= 4) cls(el.plates[page - 1], 'is-near', true);
-    if (page >= 5) cls(el.finale, 'is-near', true);
+    if (page === 1 && !warm1 && pinned()) return;
+    if (page >= 1 && page <= 4) setNear(el.plates[page - 1]);
+    if (page >= 5) setNear(el.finale);
   };
+  const warmFirst = () => {
+    if (warm1) return;
+    warm1 = true; near(1); if (pageNow >= 0) near(pageNow + 1);
+    ['touchstart', 'pointerdown', 'wheel', 'keydown', 'scroll'].forEach(t => W.removeEventListener(t, warmFirst));
+  };
+  if (!warm1) ['touchstart', 'pointerdown', 'wheel', 'keydown', 'scroll'].forEach(t => W.addEventListener(t, warmFirst, { passive: true }));
 
   /* =====================================================================
      CHOREOGRAPHY: every moving part as a function of u (PLAN 4.0 windows)
@@ -190,14 +204,21 @@
     return { E, D: b.D || 1.4, FIN: b.FIN || 1 };
   };
   let lastU = null;
-  const render = u => {
+  /* A flavour jump (switch, CTA, deep link) is a time-based cut. If its landing frame is not decoded yet, ENGINE holds the
+     pack edge-on and keeps reporting the same u, just short of the swap. The page being left must not freeze half-gone
+     there: from 400 ms after the cut began (the pack is edge-on at 380 ms) its exit finishes on its own clock, 300 ms. */
+  let hold = null;
+  const render = (u, st) => {
     if (!pinned()) return;
     lastU = u;
     const { E, D: DD } = K();
     const E0 = E[0];
+    if (st && st.cut) { if (!hold) hold = { t0: performance.now(), from: pageNow }; } else hold = null;
+    const xb = hold ? clamp((performance.now() - hold.t0 - 400) / 300) : 0;
 
     /* title page: copy and stamp go first, then the chips, then the two words, as the pack turns edge-on */
-    const t0 = u / E0;
+    let t0 = u / E0;
+    if (xb && hold.from === 0 && t0 > 0.6) t0 = Math.max(t0, 1 + 0.2 * xb);
     const tCopy = easeInOut(seg(t0, 0.22, 0.62));
     put(el.title, '--t-copy', num(tCopy));
     put(el.top, '--t-copy', num(tCopy));
@@ -211,8 +232,10 @@
 
     /* four plates */
     for (let i = 0; i < 4; i++) {
-      const p = el.plates[i], t = (u - E[i]) / DD;
-      if (t > -1) cls(p, 'is-near', true);                         // from the previous edge-on moment on
+      const p = el.plates[i];
+      let t = (u - E[i]) / DD;
+      if (xb && hold.from === i + 1 && t > 0.84) t = Math.max(t, 1 + 0.15 * xb);
+      if (t > -1 && (i || warm1 || u > 0.004)) setNear(p);        // from the previous edge-on moment on (the first plate: see near())
       if (t < 0 || t > 1.14) {                                       // off stage: everything at its start or end state
         const s = t < 0 ? '1' : '-1';
         put(p, '--n', s); put(p, '--no', '0'); put(p, '--l1', s); put(p, '--l2', s); put(p, '--l1o', '0'); put(p, '--l2o', '0');
@@ -244,24 +267,71 @@
 
     /* last page */
     const tf = u - E[4], f = el.finale;
-    if (u > E[3] + 0.5 * DD) cls(f, 'is-near', true);
+    if (u > E[3] + 0.5 * DD) setNear(f);
+    const st0 = tf > -0.05 && tf < 0.9 ? lineupStarts() : null;
     for (let k = 0; k < 3; k++) {
-      const r = seg(tf, 0.02 + k * 0.08, 0.27 + k * 0.08);            // the first pack is on its way while the plum plate leaves
+      const a0 = st0 ? st0[k] : 0.02 + k * 0.08;                      // after the travelling pack has cleared this pack's way up
+      const r = seg(tf, a0, a0 + (a0 > 0.3 ? 0.2 : 0.25));
       put(f, '--a' + (k + 1), num(1 - backOut(r, 0.9)));              // rises from below the stage (100vh), opaque, and lands with a visible overshoot
       put(f, '--a' + (k + 1) + 'o', num(seg(r, 0.7, 1)));             // only the contact shadow fades in, as the pack lands
     }
     put(f, '--f-land', num(seg(tf, 0.50, 0.60)));
-    put(f, '--f-nudge', num(Math.sin(Math.PI * seg(tf, 0.55, 0.72))));   // the landing nudges the neighbour
+    put(f, '--f-nudge', num(st0 && st0[2] > 0.34 ? 0 : Math.sin(Math.PI * seg(tf, 0.55, 0.72))));   // the landing nudges a neighbour that already stands there
     put(f, '--f-h', num(1 - easeOut4(seg(tf, 0.36, 0.62))));
     put(f, '--f-u', num(easeOut3(seg(tf, 0.62, 0.80))));
     cls(f, 'is-live', tf > 0.6);
     put(root, '--fd-foot', num(seg(tf, 0.62, 0.82)));               // the leaf light fades into the paper at the stage's bottom edge
   };
 
+  /* Last page. The pack of the book flies from the plum plate into the fourth place (ENGINE: centre and base ease in-out
+     over tf -0.02..0.55, the size settles by 0.35, a hop of 7 % of the stage). The three other packs rise from below the
+     page; each waits until the flying pack has left the column it rises through, so two packs never pass through each
+     other. Geometry is read once per viewport size (never inside a frame of a transition that already has it). */
+  let lsKey = '', lsVal = null;
+  const lineupStarts = () => {
+    const key = W.innerWidth + 'x' + W.innerHeight + '|' + adjNow;
+    if (key === lsKey) return lsVal;
+    lsKey = key; lsVal = null;
+    const b = W.FDBook;
+    if (!b || typeof b.slotRect !== 'function') return null;
+    let a, z;
+    try { a = b.slotRect(4); z = b.slotRect(5); } catch (e) { return null; }
+    if (!a || !z || !a.height || !z.height) { lsKey = ''; return null; }
+    const cells = el.cells.slice(0, 3).map(c => c.getBoundingClientRect());
+    if (cells.some(c => !c.width)) { lsKey = ''; return null; }
+    const SH = W.innerHeight, lerp = (p, q, k) => p + (q - p) * k;
+    // last moment the flying pack stands in the way of pack k rising from below (B) or dropping in from above (A).
+    // Where two rows overlap at rest (phones: 2 x 2), that much overlap is the composition, not a collision.
+    const zTop = z.bottom - z.height * 0.932;
+    const clearB = cells.map(() => -1), clearA = cells.map(() => -1);
+    for (let tf = -0.02; tf <= 0.56; tf += 0.01) {
+      const ks = easeInOut(clamp((tf + 0.02) / 0.37)), kp = clamp((tf + 0.02) / 0.57), e = easeInOut(kp);
+      const h = lerp(a.height, z.height, ks), half = h * 0.2;      // the pack itself is 0.4 of its frame's height wide
+      const cx = lerp(a.left + a.width / 2, z.left + z.width / 2, e);
+      const fb = lerp(a.bottom, z.bottom, e) - Math.sin(Math.PI * kp) * SH * 0.07;
+      const bottom = fb - h * 0.052, top = fb - h * 0.932;
+      cells.forEach((c, k) => {
+        if (cx + half <= c.left + 3 || cx - half >= c.right - 3) return;
+        if (bottom > c.top + 3) clearB[k] = tf;
+        if (top < c.bottom - Math.max(0, c.bottom - zTop) - 3) clearA[k] = tf;
+      });
+    }
+    // each pack starts once its way is free: from below when that way opens in time, else from above; a beat apart
+    const plan = cells.map((c, k) => {
+      const above = clearB[k] > 0.4 && clearA[k] < clearB[k];
+      const free = above ? clearA[k] : clearB[k];
+      return { k, dir: above ? -1 : 1, s: Math.min(0.5, Math.max(0.02 + k * 0.08, free < 0 ? 0 : free + 0.02)) };
+    });
+    plan.slice().sort((p, q) => p.s - q.s).forEach((p, n, all) => { if (n && p.s < all[n - 1].s + 0.04) p.s = Math.min(0.52, all[n - 1].s + 0.04); });
+    plan.forEach(p => put(el.finale, '--d' + (p.k + 1), String(p.dir)));
+    lsVal = plan.map(p => p.s);
+    return lsVal;
+  };
+
   /* leaving the pinned book: drop every inline property the choreography wrote */
   const clearInline = () => {
     touched.forEach(n => { Object.keys(n._fd || {}).forEach(k => n.style.removeProperty(k)); n._fd = {}; });
-    touched.clear();
+    touched.clear(); lsKey = '';
     [el.title, el.top, el.finale, el.sw, ...el.plates].forEach(n => { if (!n) return; ['is-on', 'is-out', 'is-live'].forEach(c => { n.classList.remove(c); n['_c' + c] = undefined; }); });
     lastU = null;
   };
@@ -304,7 +374,7 @@
   /* =====================================================================
      STATIC BOOK: opacity reveals, the open page, the pill stepping aside while the title passes under it
      ===================================================================== */
-  let io = null, ioPage = null, scRaf = 0;
+  let io = null, scRaf = 0;
   const pagesList = [el.title, ...el.plates, el.finale];
   const stepAside = () => {
     scRaf = 0;
@@ -315,7 +385,18 @@
     const hit = words.some(w => w.left < b.right && w.right > b.left && w.top < b.bottom + 4 && w.bottom > b.top - 4) && a.bottom > 0;
     cls(el.ui, 'is-hidden', hit);
   };
-  const onScroll = () => { if (!scRaf) scRaf = requestAnimationFrame(stepAside); };
+  /* the open page is the one under the middle of the window, whatever way the reader got there (an instant jump, a
+     dragged scrollbar, a restored position). Below the book (the info pages and the footer) no flavour is open:
+     the pill says «Где купить», the hash and the browser colour go back to the paper. */
+  const pickPage = () => {
+    if (pinned()) return;
+    const mid = W.innerHeight / 2;
+    let found = -1;
+    for (let i = 0; i < pagesList.length; i++) { const r = pagesList[i].getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) { found = i; break; } }
+    if (found < 0 && el.finale.getBoundingClientRect().bottom <= mid) found = 6;
+    if (found >= 0) setPage(found);
+  };
+  const onScroll = () => { if (!scRaf) scRaf = requestAnimationFrame(() => { stepAside(); pickPage(); }); };
   const staticOn = () => {
     if (io) return;
     if (!('IntersectionObserver' in W)) pagesList.forEach(p => p.classList.add('is-in'));
@@ -323,18 +404,15 @@
       io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } }),
         { rootMargin: '0px 0px -12% 0px', threshold: 0.08 });
       pagesList.forEach(p => io.observe(p));
-      // the open page (ENGINE reports it through fd:page too; this keeps the book working without main.js)
-      ioPage = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) setPage(pagesList.indexOf(en.target)); }),
-        { rootMargin: '-45% 0px -45% 0px' });
-      pagesList.forEach(p => ioPage.observe(p));
     }
     W.addEventListener('scroll', onScroll, { passive: true });
-    stepAside();
+    W.addEventListener('scrollend', pickPage, { passive: true });
+    W.addEventListener('resize', onScroll, { passive: true });
+    stepAside(); pickPage();
   };
   const staticOff = () => {
     if (io) { io.disconnect(); io = null; }
-    if (ioPage) { ioPage.disconnect(); ioPage = null; }
-    W.removeEventListener('scroll', onScroll);
+    W.removeEventListener('scroll', onScroll); W.removeEventListener('scrollend', pickPage); W.removeEventListener('resize', onScroll);
     if (el.ui) cls(el.ui, 'is-hidden', false);
   };
 
@@ -344,10 +422,21 @@
   const go = target => {
     const b = W.FDBook;
     closeSheet();
-    if (b && typeof b.jumpTo === 'function' && (pinned() || b.mode === 'static')) return Promise.resolve(b.jumpTo(target));
+    hold = null;
+    if (b && typeof b.jumpTo === 'function' && (pinned() || b.mode === 'static')) {
+      // the switch answers the tap itself: its thumb slides now, not when the pack has turned (the page opens at the swap)
+      const i = FLAVORS.indexOf(target);
+      if (pinned() && i >= 0 && el.sw) {
+        el.sw.dataset.i = String(i);
+        el.swBtns.forEach((x, k) => { if (k === i) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+      }
+      const pr = Promise.resolve(b.jumpTo(target));
+      if (!pinned()) pr.then(() => requestAnimationFrame(pickPage));
+      return pr;
+    }
     const node = target === 'buy' ? el.finale : el.plates[FLAVORS.indexOf(target)] || el.title;
     node.scrollIntoView({ behavior: 'auto', block: 'start' });
-    setPage(pagesList.indexOf(node));
+    pickPage();
     return Promise.resolve();
   };
   D.addEventListener('click', e => {
@@ -385,11 +474,11 @@
       staticOff();
       pagesList.forEach(p => p.classList.remove('is-in'));
       const b = W.FDBook;
-      if (b && typeof b.onUpdate === 'function') { if (!unsub) unsub = b.onUpdate(u => render(u)); if (lastU == null) render(b.u || 0); }
+      if (b && typeof b.onUpdate === 'function') { if (!unsub) unsub = b.onUpdate((u, st) => render(u, st)); if (lastU == null) render(b.u || 0); }
       else render(0);
     } else {
       clearInline();
-      pagesList.forEach((p, i) => { if (i) cls(p, 'is-near', true); });
+      warm1 = true; pagesList.forEach((p, i) => { if (i) setNear(p); });
       staticOn();
     }
     queueFit();
@@ -397,7 +486,10 @@
   // below the book the sound toggle has nothing to do: it steps aside, the buy pill stays
   D.addEventListener('fd:info', e => { if (el.ui) cls(el.ui, 'is-info', !!(e.detail && e.detail.visible)); });
   D.addEventListener('fd:mode', applyMode);
-  D.addEventListener('fd:page', e => { if (e.detail && typeof e.detail.page === 'number') setPage(e.detail.page); });
+  D.addEventListener('fd:page', e => {
+    if (!e.detail || typeof e.detail.page !== 'number') return;
+    if (pinned()) setPage(e.detail.page); else pickPage();          // static book: the middle of the window decides
+  });
   W.addEventListener('pageshow', e => { if (e.persisted) { applyMode(); if (pinned() && W.FDBook) render(W.FDBook.u || 0); } });
 
   const b0 = W.FDBook;
@@ -408,7 +500,7 @@
   const target = !FROZEN && fromHash();
   if (target) {
     const want = target === 'buy' ? 5 : FLAVORS.indexOf(target) + 1;
-    near(want);
+    warmFirst(); near(want);
     const ready = b0 && b0.ready && typeof b0.ready.then === 'function' ? b0.ready : Promise.resolve();
     const loaded = new Promise(r => { if (D.readyState === 'complete') r(); else W.addEventListener('load', r, { once: true }); });
     // open it once the book is ready, and make sure it stuck (smooth scroll may still be settling right after load)
@@ -420,6 +512,12 @@
     Promise.all([ready, loaded]).then(() => requestAnimationFrame(() => requestAnimationFrame(openIt)));
   }
   // the first plate's pictures load once the title page has painted
-  const warm = () => near(1);
+  const warm = () => {
+    if (warm1) { near(1); return; }
+    const c = navigator.connection;
+    if (c && c.saveData) return;                                   // data saver: only the reader's own first move
+    // phones: once the intro has played (ENGINE's fd:intro carries its length) and the page has been quiet for a moment
+    setTimeout(warmFirst, 4800);
+  };
   if (D.readyState === 'complete') setTimeout(warm, 600); else W.addEventListener('load', () => setTimeout(warm, 600), { once: true });
 })();

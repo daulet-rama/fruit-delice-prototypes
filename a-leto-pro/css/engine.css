@@ -13,7 +13,7 @@
 .fd-light {
   position: absolute; inset: 0; z-index: -1;
   overflow: hidden; pointer-events: none; contain: strict;
-  --fd-shade: rgb(158 140 160);
+  --fd-shade: rgb(162 140 159);
   --px: 50%; --py: 40%; --prx: 30vw; --pry: 22vh; --pk: 1; --fk: 1;
   --holes: linear-gradient(#000, #000);
 }

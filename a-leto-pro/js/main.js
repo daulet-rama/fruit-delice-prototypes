@@ -20,15 +20,15 @@
     sun: { vector: [0.80, 0.60], packOffset: [0.09, 0.05], packBlur: 0.012, heroDeg: 20, landDeg: 15,
            h: { lie: 4, heap: 6, print: 9, pack: 0.12, air: 36 } },
     // light per page: wall, shade (multiply ink), group opacity, fleck colour + strength, near-map species, text pool, ink, deep
-    // `sun` = how much of the leaf shade a sun pool lifts (default 1). On paper the shade is pale (green type keeps 4.6:1 on
-    // its core), so the pools only thin it: the leaves stay readable right up to the words and the page keeps its 22-38 % of shade
+    // `sun` = how much of the leaf shade a sun pool lifts (default 1). Green type never sits on a leaf shadow (R4b): the pools
+    // are near-full everywhere, and they keep the page's 22-38 % of shade by being cut close to the lines of type (holesOf)
     light: [
-      { id: 'paper',      wall: '#FFF6E0', shade: '#9E8CA0', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0, sun: 0.55, sunM: 0.9 },
+      { id: 'paper',      wall: '#FFF6E0', shade: '#A28C9F', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0, sun: 0.94, sunM: 0.94 },
       { id: 'melon',      wall: '#F2A622', shade: '#A45500', o: 0.80, fleck: '#FFF2C9', fo: 0.80, near: 'near_melon',      pool: 'sun',   ink: '#1E4602', deep: '#A45500', lift: 0.10 },
       { id: 'watermelon', wall: '#E3342C', shade: '#9E0608', o: 0.82, fleck: '#FFF4E6', fo: 0.70, near: 'near_watermelon', pool: 'shade', ink: '#FFF6E0', deep: '#9E0608', lift: 0.0, far: 0.55 },
       { id: 'apricot',    wall: '#F07423', shade: '#A82E00', o: 0.80, fleck: '#FFD9A0', fo: 0.85, near: 'near_apricot',    pool: 'sun',   ink: '#143404', deep: '#A82E00', lift: 0.22, far: 0.76, pose: [0, 0, 0, 0, 1.16], poseM: [0, 0, 0, 0, 1.08] },
       { id: 'plum',       wall: '#7B3279', shade: '#45103F', o: 0.84, fleck: '#FFD3B0', fo: 0.62, near: 'near_plum',       pool: 'shade', ink: '#FFF6E0', deep: '#45103F', lift: 0.0, poolA: 0.14, far: 0.08, pose: [3, 0, 0, 0, 1] },
-      { id: 'paper',      wall: '#FFF6E0', shade: '#9E8CA0', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0, sun: 0.55, sunM: 0.9 }
+      { id: 'paper',      wall: '#FFF6E0', shade: '#A28C9F', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0, sun: 0.94, sunM: 0.94 , pose: [-4, 7, 0, 0, 1.3], poseM: [0, 3, 0, 0, 1.45] }
     ],
     // `pose` / `poseM` (optional, per page; M = phones): [dx %, dy %, flipX, flipY, scale about the sun corner] of the species branch, to keep its shade on the open wall and inside 22-38 %
     farOpacity: 0.55,                                  // the soft canopy; the two dark plates carry a lighter one (`far`), so shade stays under 38 % of the page
@@ -176,7 +176,7 @@
       ],
       // sun pools are cut to the type itself (R1c + R4b): one soft box per word / line / small block, never the whole text column
       holes: [
-        title ? [...$$('.title__w > span', title), ...kidsOf($('.title__copy', title)), ...kidsOf($('.title__claims', title))] : [],
+        title ? [...new Set([...$$('.title__w > span', title), ...kidsOf($('.title__copy', title)), ...kidsOf($('.title__claims', title)), ...$$('.stamp, .note', title)])] : [],
         ...plates.map(p => (p ? [$('.plate__name', p), $('.plate__line', p)].filter(Boolean) : [])),
         finale ? [$('h2', finale), ...kidsOf($('.finale__under', finale))].filter(Boolean) : []
       ],
@@ -461,11 +461,12 @@
     if (holeCache.has(key)) return holeCache.get(key);
     const cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
     const c = cv.getContext('2d');
-    // every pool is a stadium (an ellipse, for a single word) around its line: fully clear to ~10 px outside the type (R4a is
-    // read over the type's box dilated by 8 px), then it falls off over 4 sigma (96-120 px): a pool of sun, no edge to cut a leaf along
+    // every pool is a stadium (an ellipse, for a single word) around its line: clear to ~9 px outside the type (R4 is read
+    // over the type's box dilated by 8 px), then it falls off over 3 sigma (42-66 px): a pool of sun the size of the words,
+    // no edge to cut a leaf along, and the wall beyond keeps its shade
     const draw = (blurred) => {
       rects.forEach(r => {
-        const sig = clamp(r.h * 0.22, 24, 30), e = 10 + sig * 2;
+        const sig = clamp(r.h * 0.2, 14, 22), e = 9 + sig * 1.5;
         const x = (r.x - e) / K, y = (r.y - e) / K, w = (r.w + 2 * e) / K, h = (r.h + 2 * e) / K, rad = Math.min(w, h) / 2;
         if (blurred) { c.shadowColor = '#000'; c.shadowBlur = sig * 2 / K; c.shadowOffsetX = W0 * 2; c.shadowOffsetY = 0; }
         c.beginPath();
@@ -519,7 +520,27 @@
       }), { rootMargin: '-45% 0px -45% 0px' });
       el.sections.forEach(s => s && io.observe(s));
     }
+    // The observer only fires when a page crosses the middle band: after an instant jump (a deep link, End, a dragged
+    // scrollbar) and below the book it would leave a stale page open. So the page under the viewport's centre is read once
+    // the scroll has come to rest; under the last page (the info pages, the footer) the book is on its last page.
+    let scT = 0;
+    const openAtCentre = () => {
+      const mid = innerHeight / 2;
+      let p = -1, lastBottom = -1e9;
+      el.sections.forEach((sec, i) => {
+        if (!sec) return;
+        const r = sec.getBoundingClientRect();
+        if (r.top <= mid && r.bottom > mid) p = i;
+        lastBottom = Math.max(lastBottom, r.bottom);
+      });
+      if (p < 0 && lastBottom <= mid) p = 5;
+      if (p >= 0 && p !== book.page) { book.u = REST[p]; setPage(p); emit(book.u, p); }
+    };
+    const onRest = () => { clearTimeout(scT); scT = setTimeout(openAtCentre, 120); };
+    window.addEventListener('scroll', onRest, { passive: true, signal: ac.signal });
+    window.addEventListener('scrollend', openAtCentre, { passive: true, signal: ac.signal });
     setPage(0);
+    onRest();
     impl.jumpTo = target => {
       const p = resolvePage(target);
       const sec = el.sections[p];
@@ -532,7 +553,7 @@
     impl.refresh = pools;
     readyDone();
     return () => {
-      ac.abort(); io && io.disconnect();
+      ac.abort(); io && io.disconnect(); clearTimeout(scT);
       lights.forEach(({ lt, sec }) => { lt.destroy(); sec.classList.remove('fd-host', 'fd-host--rel'); });
     };
   };
@@ -568,19 +589,23 @@
       span = Math.round(U * unit());
       wrap.style.height = `calc(100lvh + ${span}px)`;
       if (!CSS.supports('height', '100lvh')) wrap.style.height = `calc(100vh + ${span}px)`;
-      wrapTop = wrap.getBoundingClientRect().top + scrollY;
+      sY = window.scrollY;
+      wrapTop = wrap.getBoundingClientRect().top + sY;
     };
 
-    let lenis = null, lenisRaf = null;
-    if (window.Lenis && FINE && !FROZEN) {
+    // Stepped navigation (PLAN-info 11): one gesture = one page. The book's picture is then a function of the clock, not of the
+    // scroll offset, so no smooth-scroll layer is needed; ?nosnap keeps the old scrubbed book for the judge kit, ?u= freezes it.
+    const STEP = !FROZEN && !DEBUG.nosnap;
+    let lenis = null, lenisRaf = null, sY = window.scrollY;
+    if (window.Lenis && FINE && !FROZEN && !STEP) {
       lenis = new window.Lenis({ lerp: 0.11, smoothWheel: true });
       if (window.gsap) { lenisRaf = t => lenis.raf(t * 1000); window.gsap.ticker.add(lenisRaf); window.gsap.ticker.lagSmoothing(0); }
       if (window.ScrollTrigger) lenis.on('scroll', window.ScrollTrigger.update);
     }
-    const scrollPos = () => (lenis ? lenis.scroll : scrollY);
+    const scrollPos = () => (lenis ? lenis.scroll : sY);      // cached in the scroll handler: the loop never reads layout
     const yOf = u => wrapTop + span * (u / U);
     const uOfScroll = () => clamp((scrollPos() - wrapTop) / span) * U;
-    const setScroll = y => { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); };
+    const setScroll = y => { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else { window.scrollTo(0, y); sY = window.scrollY; } };
 
     /* --- layers --- */
     const light = makeLight(stage, { withWall: true });
@@ -625,6 +650,7 @@
     const frames = CONFIG.flavors.map(() => new Array(72).fill(null));       // {sd, hd}
     const fronts = CONFIG.flavors.map(f => { const im = new Image(); const q = A.front && A.front[f]; im._src = (q && ((PHONE && q.src_m) || q.src)) || `a/pouch/front_${f}${PHONE ? '_m' : ''}.webp`; im._alt = null; return im; });
     let current = 0, gate = 0, active = 0, started = false, packDirty = true, packReady = false;
+    const bootAt = performance.now();
     const jobs = [];
     const SPARSE = new Set([0, 15, 40, 65, 90]);
     CONFIG.flavors.forEach((f, fi) => {
@@ -648,9 +674,10 @@
       jobs.push({ f: fi, k, hd: true, pass: 4 + rest / 100 });
     };
     const loading = new Set();
+    const sdBusy = CONFIG.flavors.map(() => 0);        // coarse frames in flight, per flavour (a step waits for them)
     // the slot in device px against the 720 px coarse set: HD as soon as a rest pose would be upscaled at all
     const planHd = () => {
-      const need = !SLOW && maxH * Math.min(2, window.devicePixelRatio || 1) > 720 * 1.03;
+      const need = !SLOW && ch > 720 * 1.03;            // the canvas is the measured slot x DPR (2x, phones 3x): HD as soon as the 720 px set would be upscaled
       if (need && hdOn && !heroHd) adoptHero();          // the hero image had no source picked yet at the first measure
       if (!need || hdOn) return;
       hdOn = true;
@@ -687,7 +714,8 @@
     // gate 1 = the reader moved: everything coarse + HD of the flavour on screen; gate 2 = coarse set in: HD of the rest
     const nearHero = k => { const d = Math.abs(k - heroK); return Math.min(d, 72 - d) <= 2; };
     const allowed = j => {
-      if (gate < 1) return j.f === 0 && (j.hd ? !PHONE && nearHero(j.k) : j.pass <= 1);
+      // (the whole coarse melon set: the reader's first step must find every frame of its whip decoded)
+      if (gate < 1) return j.f === 0 && (j.hd ? !PHONE && nearHero(j.k) : (STEP || j.pass <= 1));
       // HD: the flavour on screen first, then its neighbours (never more than three flavours in HD)
       return !j.hd || j.f === current || (gate >= 2 && Math.abs(j.f - current) <= 1);
     };
@@ -715,14 +743,14 @@
     };
     const run = job => {
       const lk = job.f + ':' + job.k;
-      if (job.hd) loading.add(lk);
+      if (job.hd) loading.add(lk); else sdBusy[job.f]++;
       active++;
       const im = new Image(); im.decoding = 'async';
       const fid = CONFIG.flavors[job.f];
       im.src = `${job.hd ? hd[job.f].dir : seqDir(fid)}${pad2(job.k + 1)}.webp`;
       const done = ok => {
         active--;
-        if (job.hd) loading.delete(lk);
+        if (job.hd) loading.delete(lk); else sdBusy[job.f]--;
         if (ok && job.hd && Math.abs(job.f - current) > 1) ok = false;      // arrived after the reader moved on: not kept
         if (ok) { const slot = frames[job.f][job.k] || (frames[job.f][job.k] = {}); slot[job.hd ? 'hd' : 'sd'] = im; packDirty = true; kick(); }
         pump();
@@ -740,7 +768,9 @@
         if (i >= 0) { run(jobs.splice(i, 1)[0]); return; }
       }
     };
-    if (document.readyState === 'complete') setTimeout(startLoading, 30); else on(window, 'load', () => setTimeout(startLoading, 30), { once: true });
+    // under the loader's cover the first frames are wanted at once (the loader has already asked for the same files)
+    if (window.FDLoader && !window.FDLoader.loaded) startLoading();
+    else if (document.readyState === 'complete') setTimeout(startLoading, 30); else on(window, 'load', () => setTimeout(startLoading, 30), { once: true });
     setTimeout(startLoading, 1200);
     // the reader's first move opens the gate; HD for the other flavours follows once the coarse set is in
     const openGate = g => { if (gate < g) { gate = g; if (started) pump(); } };
@@ -881,7 +911,7 @@
     const emitterOf = box => ({ x: box.x + box.w / 2, y: box.y + box.h * 0.13 });
 
     /* --- pack canvas: cross-blend by fractional angle, smear + squeeze in the whip, a glint at the edge-on swap --- */
-    let lastPack = '';
+    let lastPack = '', shim = -1;                        // shim 0..1 = a band of light crossing the pack while a step waits for frames
     const drawPack = (f, deg, dirSign) => {
       const a = clamp(deg, -90, 90);
       // the two loaded frames around the angle (the set may be sparse): dissolve between them, hold whole frames
@@ -902,14 +932,16 @@
         const x = (kf - lo) / (hi - lo);
         frac = gap > 10 ? (x >= 0.5 ? 1 : 0) : gap > 5 ? sstep(0.44, 0.56, x) : sstep(0.38, 0.62, x);
       } else if (!A0 && B0) { A0 = B0; B0 = null; dA = hi * 5; }
-      if (!A0) A0 = frontStill(f), dA = 0;                                // the turntable of this flavour is not in yet
+      // the turntable of this flavour is not in yet: the flat still stands in, but it is not fetched on the first screen
+      // (the page's own hero image is showing there until the first frame is decoded; 56 KB saved on phones)
+      if (!A0 && (gate > 0 || performance.now() - bootAt > 3000)) A0 = frontStill(f), dA = 0;
       if (frac <= 0.01) B0 = null;
       else if (frac >= 0.99) { A0 = B0; B0 = null; frac = 0; dA = hi * 5; }
       const TH = 0.14, fore = gap > 10 && A0 ? clamp((Math.abs(Math.cos(a * Math.PI / 180)) + TH) / (Math.abs(Math.cos(dA * Math.PI / 180)) + TH), 0.72, 1.16) : 1;
       const k0 = lo;
       const whip = sstep(62, 88, Math.abs(a));
       const glint = sstep(80, 90, Math.abs(a));
-      const key = `${f}|${k0}|${frac.toFixed(3)}|${whip > 0.02 || fore !== 1 ? a.toFixed(1) : ''}|${A0 ? A0.src : ''}|${B0 ? B0.src : ''}|${cw}`;
+      const key = `${f}|${k0}|${frac.toFixed(3)}|${whip > 0.02 || fore !== 1 ? a.toFixed(1) : ''}|${A0 ? A0.src : ''}|${B0 ? B0.src : ''}|${cw}|${shim.toFixed(3)}`;
       if (key === lastPack && !packDirty) return A0;
       if (!A0) return null;                                 // nothing decoded for this flavour yet: keep what is on screen
       lastPack = key; packDirty = false;
@@ -937,6 +969,16 @@
         ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
         ctx.globalCompositeOperation = 'source-over';
       }
+      if (shim >= 0) {
+        // a soft diagonal band of sun, travelling along the SUN vector across the foil (clipped to the pack's own pixels)
+        ctx.globalCompositeOperation = 'source-atop';
+        const c0 = lerp(-0.3, 1.3, shim), L0 = Math.hypot(cw, ch);
+        const g = ctx.createLinearGradient(0, 0, SUN.x * L0, SUN.y * L0);
+        const st = v => clamp(v, 0, 1);
+        g.addColorStop(st(c0 - 0.22), 'rgba(255,250,232,0)'); g.addColorStop(st(c0), 'rgba(255,250,232,.34)'); g.addColorStop(st(c0 + 0.22), 'rgba(255,250,232,0)');
+        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+        ctx.globalCompositeOperation = 'source-over';
+      }
       ctx.globalAlpha = 1;
       if (!packReady) { packReady = true; root.classList.add('fd-pack-ready'); }
       return A0;
@@ -944,11 +986,11 @@
 
     /* --- cast shadow of the current frame in the page's deep colour, along the one SUN vector --- */
     let lastCast = '';
-    const drawCast = (img, deg, lift, boxH, deepRGB, long, squashK) => {
+    const drawCast = (img, deg, lift, boxH, deepRGB, long, squashK, top = 0) => {
       const hq = Math.max(1, boxH);
       const dist = (SUN.h.pack * long) + lift / hq * 1.6;        // in pack heights along the vector
       const ox = SUN.packOffset[0] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist, oy = SUN.packOffset[1] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist * 0.6;
-      const key = `${img ? img.src : ''}|${(deg / 1.5 | 0)}|${ox.toFixed(3)}|${rgb(deepRGB)}|${(lift | 0)}|${squashK.toFixed(2)}`;
+      const key = `${img ? img.src : ''}|${(deg / 1.5 | 0)}|${ox.toFixed(3)}|${rgb(deepRGB)}|${(lift | 0)}|${squashK.toFixed(2)}|${top.toFixed(2)}`;
       if (key === lastCast) return;
       lastCast = key;
       const W0 = cast.width, H0 = cast.height, H = castH;
@@ -958,6 +1000,21 @@
       if (!img) return;
       const px = PADX * H, py = PADY * H;
       const airy = clamp(lift / hq * 6);
+      // title page (R4c): the pack stands in front of «хрустит.», so the shade of its top edge has to lie across the letters
+      // beside it. A pass of its own, from the top of the silhouette only (it fades out below the shoulder), further along
+      // the sun than the wall shade and crisper: the pack is close to the type.
+      if (top > 0.01 && 'filter' in sctx) {
+        const d = 0.062;
+        sctx.filter = `blur(${(H * 0.012).toFixed(2)}px)`;
+        sctx.globalAlpha = 0.42 * top * (1 - airy);
+        sctx.drawImage(img, px + SUN.x * d * H, py + SUN.y * d * H, H * 0.75, H);
+        sctx.filter = 'none'; sctx.globalAlpha = 1;
+        sctx.globalCompositeOperation = 'destination-out';
+        const fg = sctx.createLinearGradient(0, py + H * 0.12, 0, py + H * 0.3);
+        fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,1)');
+        sctx.fillStyle = fg; sctx.fillRect(0, py + H * 0.12, W0, H0);
+        sctx.globalCompositeOperation = 'source-over';
+      }
       // a wide, faint pass close to the pack (the wall right behind it darkens: this is what crosses the title's letters)
       // (only where the canvas can blur: a crisp second silhouette would read as a double shadow)
       if ('filter' in sctx) {
@@ -1083,9 +1140,12 @@
           g.addColorStop(0, rgb(wc, on.toFixed(3))); g.addColorStop(1, rgb(wc, 0));
           c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(0, 0, rr, 0, 7); c.fill(); c.restore();
         }
-        // the front itself: a pool of light, its edge graded over a few px (never a vector cut)
-        soft(7 * s * gk, 0.6);
-        soft(0, 1);
+        // the front itself is light, not a shape: while it is young its edge is graded over ~10 % of the page (4 sigma) and
+        // only tightens as the page fills; it is never a vector cut and never carries an outline
+        const young = 1 - sstep(0.2, 0.8, r);
+        const sigF = Math.max(2.5, Math.min(R / s * 0.3, SW * 0.026) * young);
+        soft(sigF * 2.2 * s, 0.5);
+        soft(sigF * s, 1);
         c.globalAlpha = 1;
         c.save();
         c.clip(path);
@@ -1103,13 +1163,14 @@
         const rimG = c.createLinearGradient(sx0, sy0, sx1, sy1), dc = hex(deep);
         rimG.addColorStop(0, rgb(dc, 0.25)); rimG.addColorStop(0.45, rgb(dc, 0.6)); rimG.addColorStop(1, rgb(dc, 1));
         c.strokeStyle = rimG;
-        [[46, 0.035], [34, 0.04], [24, 0.045], [15, 0.05], [8, 0.05]].forEach(([w, al]) => { c.globalAlpha = al * settle; c.lineWidth = w * s; c.stroke(path); });
+        const crisp = 1 - 0.8 * young;                       // rim and meniscus belong to a settled edge: a young, soft front has neither
+        [[46, 0.035], [34, 0.04], [24, 0.045], [15, 0.05], [8, 0.05]].forEach(([w, al]) => { c.globalAlpha = al * settle * crisp; c.lineWidth = (w + sigF * 1.5) * s; c.stroke(path); });
         c.restore();
         // a bright meniscus only where the front faces the sun (upper left), fading out round the sides
         const menG = c.createLinearGradient(sx0, sy0, sx1, sy1);
         menG.addColorStop(0, 'rgba(255,246,224,1)'); menG.addColorStop(0.3, 'rgba(255,246,224,.55)'); menG.addColorStop(0.55, 'rgba(255,246,224,0)'); menG.addColorStop(1, 'rgba(255,246,224,0)');
         c.globalCompositeOperation = 'screen';
-        c.globalAlpha = 0.18 * (0.4 + 0.6 * settle); c.strokeStyle = menG; c.lineWidth = 2.5 * s;
+        c.globalAlpha = 0.18 * (0.4 + 0.6 * settle) * (1 - young); c.strokeStyle = menG; c.lineWidth = 2.5 * s;
         c.stroke(path);
         c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
         c.restore();
@@ -1224,13 +1285,15 @@
       const cut = book.cut;
       if (cut) {
         const s = 0.45, now = performance.now();
-        let k = clamp((now - cut.t0) / CONFIG.cutMs), wob = 0;
+        let k = clamp((now - cut.t0) / cut.ms), wob = 0;
         if (k >= s && !cut.ok) {
-          if (cut.landed() || (cut.hold0 && now - cut.hold0 > 1500)) cut.ok = true;
+          // the landing frame decides; a turntable that never arrives is replaced by the decoded flat still, and only a dead
+          // network (6 s) lets the cut go on without one
+          if (cut.landed() || (cut.hold0 && now - cut.hold0 > 6000)) cut.ok = true;
           else {
             // edge-on and the landing frame is not decoded yet: hold the clock here, let the new colour breathe at the opening
-            if (!cut.hold0) cut.hold0 = now;
-            k = s - 1e-4; cut.t0 = now - k * CONFIG.cutMs;
+            if (!cut.hold0) { cut.hold0 = now; frontStill(clamp(cut.to - 1, 0, N - 1)); }
+            k = s - 1e-4; cut.t0 = now - k * cut.ms;
             wob = 0.05 + 0.035 * Math.sin((now - cut.hold0) / 1000 * Math.PI * 2 / 0.9 - Math.PI / 2);
             forceFrames = Math.max(forceFrames, 2);
           }
@@ -1254,7 +1317,7 @@
         cut.pu = pu;
         page = k < s ? cut.from : cut.to;
         restK = 0;
-        if (k >= 1) { book.cut = null; uShown = book.u = REST[cut.to]; cut.done(); }
+        if (k >= 1) { book.cut = null; uShown = book.u = REST[cut.to]; restIdx = cut.to; cut.done(); if (STEP) Promise.resolve().then(arrive); }
       } else {
         pack = packAt(u);
         fl = floodAt(u);
@@ -1293,6 +1356,7 @@
       const cr = clamp((T - crunchAt) / 0.3);
       const crunchSq = cr < 1 ? Math.sin(cr * Math.PI) * 0.04 : 0;
       const dir = Math.sign(deg - lastDeg) || 1; lastDeg = deg;
+      shim = waiting ? ((performance.now() - waiting.t0) / 900) % 1 : -1;
       const img = drawPack(pack.f, deg, dir);
       const sq = pack.squash + introSq + crunchSq;
       place(pack.box, sq, dropY, breath);
@@ -1303,10 +1367,11 @@
       const kk = sstep(0.05, 0.9, fl.r);
       const dusk = PHONE ? 1.08 : 1.4;                                             // Слива is dusk: longer shadows (a phone has no wall beside the pack for them)
       const long = lerp(fl.from === 4 ? dusk : 1, fl.to === 4 ? dusk : 1, kk);
-      drawCast(img, deg, pack.lift + introLift, pack.box.h, mix(L[fl.from].deep, L[fl.to].deep, kk), long, sq);
+      drawCast(img, deg, pack.lift + introLift, pack.box.h, mix(L[fl.from].deep, L[fl.to].deep, kk), long, sq, cut ? 0 : typeOn(0, u) * clamp(1 - Math.abs(deg - SUN.heroDeg) / 25));
       light.drift(T, scrollPos(), lean * restK, gust);
       // on the last page PAGES' own cell shadow takes over as the pack lands (its --f-land runs tf 0.50-0.60)
-      const tfc = cut ? (cut.to === 5 ? 0.5 + 0.1 * sstep(0.8, 1, clamp((performance.now() - cut.t0) / CONFIG.cutMs)) : 0) : u - E[4];
+      const ck = cut ? clamp((performance.now() - cut.t0) / cut.ms) : 0;
+      const tfc = cut ? (cut.to === 5 ? 0.5 + 0.1 * sstep(0.8, 1, ck) : cut.from === 5 ? 0.6 - 0.1 * sstep(0, 0.2, ck) : 0) : u - E[4];
       const co = (1 - sstep(0.5, 0.6, tfc)).toFixed(3);
       if (cast._o !== co) { cast._o = co; cast.style.opacity = co; }
 
@@ -1378,9 +1443,14 @@
     };
     on(hit, 'click', crunch);
 
-    /* --- snap to the six rest pages (directional, on scroll idle) --- */
-    let jumpSeq = 0, wheelAt = -1e9, restIdx = 0, snapTimer = 0, snapAnim = null, touching = false, lastScrollU = 0, swapSeen = pageOf(book.u), thudDone = false;
-    const cancelSnap = () => { clearTimeout(snapTimer); if (snapAnim) { snapAnim.dead = true; snapAnim = null; } };
+    /* --- stepped navigation (PLAN-info 11, R13): one gesture = one page. A step plays the whole transition on the clock
+           (pack whip, flood, the old page leaving, the new one arriving); input is locked until it has finished. The document's
+           scroll offset is only book-keeping inside the book: it is parked on the open page, so that the last page can hand
+           over to native scrolling for the pages below, and take the reader back in on the way up. --- */
+    const STEP_MS = { fwd: 1150, land: 1250, back: 1000, wait: 1500 };
+    let jumpSeq = 0, restIdx = 0, step = null, waiting = null, queued = 0, pendingJump = null, settleTimer = 0, snapAnim = null;
+    let touching = false, swapSeen = pageOf(book.u), thudDone = false, fromBelow = false, inputAt = -1e9;
+    const cancelSnap = () => { if (snapAnim) { snapAnim.dead = true; snapAnim = null; } };
     const tweenScroll = (y, dur, done) => {
       cancelSnap();
       const y0 = scrollPos();
@@ -1391,76 +1461,171 @@
         return;
       }
       const me = snapAnim = { dead: false }, t0 = performance.now();
-      const step = now => {
+      const stepY = now => {
         if (me.dead) return;
         const k = clamp((now - t0) / (dur * 1000));
         window.scrollTo(0, lerp(y0, y, easeInOut(k)));
-        if (k < 1) requestAnimationFrame(step); else { snapAnim = null; done && done(); }
+        if (k < 1) requestAnimationFrame(stepY); else { snapAnim = null; done && done(); }
       };
-      requestAnimationFrame(step);
+      requestAnimationFrame(stepY);
     };
-    const snapTo = (i, fast) => {
-      const du = Math.abs(REST[i] - uOfScroll());
-      const dur = fast ? clamp(0.35 + du * 0.5, CONFIG.snap.min, CONFIG.snap.max) : clamp(0.5 + du * 0.35, 0.5, 0.9);
-      tweenScroll(yOf(REST[i]), dur, () => { restIdx = i; });
+    const y5 = () => yOf(REST[5]);
+    const inBook = () => { const y = scrollPos(); return y >= wrapTop - 1 && y <= y5() + 1; };
+    const locked = () => !!(step || waiting || book.cut);
+    const lockK = () => (step ? (performance.now() - step.t0) / step.dur : book.cut ? (performance.now() - book.cut.t0) / book.cut.ms : 0);
+    const lockDir = () => (step ? 1 : book.cut ? Math.sign(book.cut.to - book.cut.from) : waiting ? 1 : 0);
+    const syncScroll = () => { if (STEP && !snapAnim && inBook() && Math.abs(scrollPos() - yOf(REST[restIdx])) > 1) setScroll(yOf(REST[restIdx])); };
+    // time -> u for one forward step: a monotone cubic through (start, flood begins, flood ends, rest), at rest at both ends.
+    // The flood gets the largest share of the time, the outgoing page the smallest: the colour arrives as light, not as a wipe.
+    const warpOf = (ts, us) => {
+      const n = ts.length, d = [], m = new Array(n).fill(0);
+      for (let i = 0; i < n - 1; i++) d.push((us[i + 1] - us[i]) / (ts[i + 1] - ts[i]));
+      for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]);
+      return t => {
+        t = clamp(t); let i = 0; while (i < n - 2 && t > ts[i + 1]) i++;
+        const h = ts[i + 1] - ts[i], x = (t - ts[i]) / h, x2 = x * x, x3 = x2 * x;
+        return (2 * x3 - 3 * x2 + 1) * us[i] + (x3 - 2 * x2 + x) * h * m[i] + (-2 * x3 + 3 * x2) * us[i + 1] + (x3 - x2) * h * m[i + 1];
+      };
     };
-    const maybeSnap = () => {
-      if (DEBUG.nosnap || FROZEN || book.cut || touching || snapAnim) return;
+    // a forward step plays only on decoded frames: the whole coarse set of the flavour that leaves and of the one that arrives
+    const sdDone = f => !jobs.some(j => !j.hd && j.f === f) && sdBusy[f] === 0 && !!frames[f][0];
+    const fwdReady = to => sdDone(clamp(to - 1, 0, N - 1)) && sdDone(clamp(to - 2, 0, N - 1));
+    const startStep = to => {
+      const a = restIdx, u0 = REST[a], u1 = REST[to], uA = E[a] - CONFIG.FLOOD.lead, uB = uA + CONFIG.FLOOD.len;
+      const w1 = (uA - u0) * 0.75, w2 = (uB - uA) * 1.6, w3 = (u1 - uB), W = w1 + w2 + w3;
+      waiting = null;
+      step = { from: a, to, t0: performance.now(), dur: to === 5 ? STEP_MS.land : STEP_MS.fwd, f: warpOf([0, w1 / W, (w1 + w2) / W, 1], [u0, uA, uB, u1]) };
+      setScroll(yOf(u1));
+      kick();
+    };
+    const stepBy = dir => {
+      inputAt = performance.now();
+      if (locked()) { if (dir === lockDir() && lockK() >= 0.75) queued = dir; return; }      // at most one step, queued in the last quarter
+      const to = restIdx + dir;
+      if (to < 0 || to > 5) return;
+      openGate(1); startLoading();
+      if (dir < 0) { impl.jumpTo(to, STEP_MS.back); return; }
+      if (fwdReady(to)) { startStep(to); return; }
+      // the frames of the page ahead are still arriving: a shimmer of light crosses the pack (no spinner), at most 1.5 s
+      const fb = clamp(to - 1, 0, N - 1);
+      jobs.forEach(j => { if (!j.hd && (j.f === fb || j.f === clamp(to - 2, 0, N - 1))) j.pass = Math.min(j.pass, -1); });
+      if (fb !== current) { current = fb; trimHd(); }
+      pump();
+      waiting = { to, t0: performance.now() };
+      kick();
+    };
+    const arrive = () => {
+      if (locked()) return;
+      const q = queued, pj = pendingJump; queued = 0; pendingJump = null;
+      syncScroll();
+      if (pj) { impl.jumpTo(pj.to, pj.ms).then(pj.res); return; }
+      if (q) stepBy(q);
+    };
+    // after a scroll the engine did not make (momentum arriving from the pages below, a dragged scrollbar, find-in-page)
+    const settle = () => {
+      if (!STEP || locked() || touching || snapAnim) return;
       const y = scrollPos();
-      if (y < wrapTop - 2 || y > wrapTop + span + 2) return;            // outside the book: free scroll
-      const u = uOfScroll();
-      if (u >= REST[5] - 0.004) { restIdx = 5; return; }                  // the release zone after the last page
-      const d = u - REST[restIdx];
-      if (Math.abs(d) < 0.006) return;
-      let target = restIdx;
-      if (Math.abs(d) >= CONFIG.snap.back) {
-        if (d > 0) { target = REST.findIndex(r => r >= u - 0.15 && r > REST[restIdx]); if (target < 0) target = 5; }
-        else { target = restIdx; for (let i = REST.length - 1; i >= 0; i--) if (REST[i] <= u + 0.15 && REST[i] < REST[restIdx]) { target = i; break; } }
-      }
-      snapTo(target, true);
+      if (y > y5() + 1) { restIdx = 5; fromBelow = true; return; }
+      if (y < wrapTop - 1) return;
+      const want = yOf(REST[restIdx]);
+      if (Math.abs(y - want) <= 1) { fromBelow = false; return; }
+      const mine = fromBelow || performance.now() - inputAt < 2500;
+      fromBelow = false;
+      if (mine) { setScroll(want); return; }
+      const u = uOfScroll(), i = REST.reduce((b, r, k) => (Math.abs(r - u) < Math.abs(REST[b] - u) ? k : b), 0);
+      if (i !== restIdx) impl.jumpTo(i); else setScroll(want);
     };
     const onScroll = () => {
-      openGate(1);
-      if (!snapAnim && !(lenis && lenis.isScrolling === 'smooth' && performance.now() - wheelAt < 400)) { clearTimeout(snapTimer); snapTimer = setTimeout(maybeSnap, CONFIG.snap.idle); }
+      if (!lenis) sY = window.scrollY;
+      if (STEP) {
+        if (sY > y5() + 1) { fromBelow = true; if (!locked()) restIdx = 5; }
+        clearTimeout(settleTimer); settleTimer = setTimeout(settle, 140);
+      } else openGate(1);
       kick();
     };
     on(window, 'scroll', onScroll, { passive: true });
-    on(window, 'touchstart', () => { touching = true; cancelSnap(); }, { passive: true });
-    on(window, 'touchend', () => { touching = false; clearTimeout(snapTimer); snapTimer = setTimeout(maybeSnap, 140); }, { passive: true });
-    on(window, 'touchcancel', () => { touching = false; }, { passive: true });
-    // wheel: do not wait for the smooth-scroll tail to die, settle as soon as the wheel itself goes quiet
-    on(window, 'wheel', () => {
-      wheelAt = performance.now();
-      if (snapAnim) cancelSnap();
-      clearTimeout(snapTimer); snapTimer = setTimeout(maybeSnap, lenis ? 130 : CONFIG.snap.idle);
-    }, { passive: true });
-    // Space / PageDown / PageUp turn whole pages while the book is open
-    on(window, 'keydown', e => {
-      if (FROZEN || e.altKey || e.ctrlKey || e.metaKey) return;
-      const tag = (e.target && e.target.tagName) || '';
-      if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable)) return;
-      if (e.key === ' ' && /BUTTON|A|SUMMARY/.test(tag)) return;
-      const y = scrollPos();
-      if (y < wrapTop - 2 || y > wrapTop + span - 2) return;
-      const fwd = e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey), back = e.key === 'PageUp' || (e.key === ' ' && e.shiftKey);
-      if (!fwd && !back) return;
-      const i = clamp(restIdx + (fwd ? 1 : -1), 0, 5);
-      if (fwd && restIdx === 5) return;                                  // let the page scroll on into the info pages
-      e.preventDefault();
-      snapTo(i, false);
-    });
+    if (STEP) {
+      const overlay = e => !!(e.target && e.target.closest && e.target.closest('[popover], dialog'));
+      /* wheel and trackpad: a stream of wheel events is one gesture until it has been quiet for 170 ms; it turns one page.
+         The inertia tail of a gesture can therefore never turn a second one. */
+      let wheelAt = -1e9, wAcc = 0, wUsed = false, wNative = false;
+      on(window, 'wheel', e => {
+        if (e.ctrlKey || overlay(e)) return;
+        const now = performance.now(), fresh = now - wheelAt > 170;
+        wheelAt = now;
+        if (fresh) { wAcc = 0; wUsed = false; wNative = false; if (!locked()) syncScroll(); }
+        if (!inBook()) { wUsed = true; return; }                       // the pages below scroll natively; a stream that began there turns no page
+        if (wNative) return;
+        const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
+        if (restIdx === 5 && dy > 0 && !locked() && !wUsed) { wNative = true; return; }   // the last page hands over to native scrolling
+        if (e.cancelable) e.preventDefault();
+        if (wUsed || Math.abs(e.deltaX) > Math.abs(dy)) return;
+        wAcc += dy;
+        if (Math.abs(wAcc) < 4) return;
+        wUsed = true;
+        stepBy(wAcc > 0 ? 1 : -1);
+      }, { passive: false });
+      /* touch: one swipe (30 px, or a quick flick) = one page. Inside the book the finger never scrolls the document, so the
+         browser's bars stay put and nothing can be left between two pages. */
+      let ts = null;
+      on(window, 'touchstart', e => {
+        touching = true; inputAt = performance.now();
+        if (e.touches.length > 1 || overlay(e)) { ts = null; return; }
+        const t = e.touches[0], inb = inBook();
+        if (inb && !locked()) syncScroll();
+        ts = { x: t.clientX, y: t.clientY, t0: performance.now(), used: false, native: false, decided: false, outside: !inb };
+      }, { passive: true });
+      on(window, 'touchmove', e => {
+        if (!ts || ts.native) return;
+        const t = e.touches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y;
+        if (!ts.decided) {
+          ts.decided = true;
+          // a touch that began below the book, and a swipe on from the last page, belong to the browser
+          if (ts.outside || (restIdx === 5 && !locked() && dy < 0 && Math.abs(dy) >= Math.abs(dx))) { ts.native = true; return; }
+        }
+        if (e.cancelable) e.preventDefault();
+        if (!ts.used && Math.abs(dy) >= 30 && Math.abs(dy) > Math.abs(dx) * 1.2) { ts.used = true; stepBy(dy < 0 ? 1 : -1); }
+      }, { passive: false });
+      const touchEnd = e => {
+        touching = e.touches ? e.touches.length > 0 : false;
+        if (ts && !ts.native && !ts.used && e.type === 'touchend' && e.changedTouches && e.changedTouches[0]) {
+          const t = e.changedTouches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y;
+          if (performance.now() - ts.t0 < 300 && Math.abs(dy) >= 12 && Math.abs(dy) > Math.abs(dx) * 1.2) stepBy(dy < 0 ? 1 : -1);   // a flick
+        }
+        if (!touching) { ts = null; clearTimeout(settleTimer); settleTimer = setTimeout(settle, 160); }
+      };
+      on(window, 'touchend', touchEnd, { passive: true });
+      on(window, 'touchcancel', touchEnd, { passive: true });
+      /* keys: arrows, Space, PageDown / PageUp turn one page; Home and End open the title and the last page */
+      on(window, 'keydown', e => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+        const tag = (e.target && e.target.tagName) || '', k = e.key;
+        if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable) || overlay(e)) return;
+        if (k === ' ' && /BUTTON|A|SUMMARY/.test(tag)) return;
+        const fwd = k === 'PageDown' || k === 'ArrowDown' || (k === ' ' && !e.shiftKey), back = k === 'PageUp' || k === 'ArrowUp' || (k === ' ' && e.shiftKey);
+        if (k === 'Home') { e.preventDefault(); inputAt = performance.now(); if (restIdx !== 0 || locked() || !inBook()) impl.jumpTo(0); return; }
+        if (!inBook() || (!fwd && !back && k !== 'End')) return;
+        if (k === 'End') { if (restIdx === 5 && !locked()) return; e.preventDefault(); inputAt = performance.now(); impl.jumpTo(5); return; }
+        if (fwd && restIdx === 5 && !locked()) return;                    // on into the pages below
+        e.preventDefault();
+        stepBy(fwd ? 1 : -1);
+      });
+    }
 
     /* --- time-based cut: one whip + one flood straight to the target, never an intermediate flavour --- */
-    impl.jumpTo = target => new Promise(res => {
+    impl.jumpTo = (target, ms) => new Promise(res => {
       const to = resolvePage(target);
       openGate(2);
       if (FROZEN) { res(); return; }
+      // the same lock as a step: a jump asked for during a transition plays as soon as that one has finished
+      if (STEP && locked()) { if (pendingJump) pendingJump.res(); pendingJump = { to, ms, res }; queued = 0; return; }
       cancelSnap();
-      const cur = book.cut ? book.cut.to : pageOf(uShown);
+      const cur = STEP ? (scrollPos() > y5() + 1 ? 5 : restIdx) : book.cut ? book.cut.to : pageOf(uShown);
       const inBook = scrollPos() <= wrapTop + span + 2;
       if (to === cur || !inBook) {
         // same page (or the reader is below the book): just bring the page into view
-        if (!inBook) { setScroll(yOf(REST[to])); uShown = REST[to]; restIdx = to; kick(); res(); return; }
+        if (!inBook) { restIdx = to; fromBelow = false; setScroll(yOf(REST[to])); uShown = REST[to]; kick(); res(); return; }
+        restIdx = to;
         tweenScroll(yOf(REST[to]), 0.5, () => { restIdx = to; res(); });
         return;
       }
@@ -1469,20 +1634,21 @@
       // glint, the new colour breathing at its opening) and swaps the moment the frame is in: never a blank pack, never a dead tap.
       const fb = clamp(to - 1, 0, N - 1);
       ++jumpSeq;
-      const landed = () => !!(frames[fb][kOfDeg(holdDeg(to))] || frames[fb][0]);
+      // what the pack can land on: its hold frame, the front frame, or (a turntable that never arrives) the decoded flat still
+      const landed = () => !!(frames[fb][kOfDeg(holdDeg(to))] || frames[fb][0] || (book.cut && book.cut.hold0 && performance.now() - book.cut.hold0 > 1500 && frontStill(fb)));
       if (!landed()) {
         jobs.forEach(j => { if (j.f === fb && !j.hd && (j.k === 0 || j.k === kOfDeg(holdDeg(to)))) j.pass = -2; });
         prefetch(to); startLoading();
       }
       const prev = book.cut; if (prev) prev.done();
       const p = prev ? prev.last || packAt(uShown) : packAt(uShown);
-      book.cut = { from: cur, to, t0: performance.now(), box: p.box, deg: clamp(p.deg, -90, 90), u0: prev && prev.pu != null ? prev.pu : uShown, em: null, done: res, landed, ok: false, hold0: 0 };
+      book.cut = { from: cur, to, t0: performance.now(), ms: ms || CONFIG.cutMs, box: p.box, deg: clamp(p.deg, -90, 90), u0: prev && prev.pu != null ? prev.pu : uShown, em: null, done: res, landed, ok: false, hold0: 0 };
       restIdx = to; uShown = REST[to];
       setScroll(yOf(REST[to]));
       current = fb; trimHd(); pump();
       kick();
     });
-    impl.place = p => { cancelSnap(); book.cut = null; measure(); setScroll(yOf(REST[p])); uShown = REST[p]; restIdx = p; kick(); };
+    impl.place = p => { cancelSnap(); book.cut = null; step = null; waiting = null; measure(); restIdx = p; setScroll(yOf(REST[p])); uShown = REST[p]; kick(); };
     impl.slotRect = p => {
       const s = slots[clamp(p | 0, 0, 5)]; if (!s) return null;
       const r = stage.getBoundingClientRect();
@@ -1497,10 +1663,10 @@
 
     // keyboard: focusing a control on a page that is not open opens that page
     on(stage, 'focusin', e => {
-      if (FROZEN || book.cut || e.target === hit) return;
+      if (FROZEN || locked() || e.target === hit) return;
       const cur = els();
       const p = cur.sections.findIndex(s => s && s.contains(e.target));
-      if (p >= 0 && p !== pageOf(uShown) && Math.abs(uShown - REST[pageOf(uShown)]) < 0.2) impl.jumpTo(p);
+      if (p >= 0 && p !== pageOf(uShown) && Math.abs(uShown - REST[pageOf(uShown)]) < 0.2) { inputAt = performance.now(); impl.jumpTo(p); }
     });
 
     /* --- lean --- */
@@ -1533,7 +1699,7 @@
       $$('.title__spill .chip, .hero__chips .chip', title).forEach((c, i) =>
         anim(c, [{ transform: 'translateY(-5vh) rotate(-8deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 420 + i * 60 }));
       $$('.title__copy, .title__claims, .hero__copy, .hero__claims', title).forEach((c, i) =>
-        anim(c, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 350 + i * 50, easing: 'ease-out' }));
+        anim(c, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 40 + i * 40, easing: 'ease-out' }));
     };
 
     /* --- one loop: runs only while the book is on screen and the tab is visible --- */
@@ -1553,10 +1719,26 @@
         gust = gp >= 0 && gp <= 1 ? Math.sin(gp * Math.PI) : 0;
         lean += (leanT - lean) * 0.08;
         if (!book.cut) {
-          const target = uOfScroll();
-          // coarse pointers: ~80 ms damping so a flick does not strobe through frames
-          const k = lenis ? 1 : 1 - Math.exp(-dt / 0.08);
-          uShown = Math.abs(target - uShown) < 0.0004 ? target : uShown + (target - uShown) * k;
+          if (waiting) {
+            // the page ahead was not decoded at the gesture: play the step the moment it is; after 1.5 s take the cut (it holds on its own)
+            if (fwdReady(waiting.to)) startStep(waiting.to);
+            else if (now - waiting.t0 > STEP_MS.wait) { const w = waiting; waiting = null; impl.jumpTo(w.to, STEP_MS.fwd); }
+            forceFrames = Math.max(forceFrames, 2);
+          }
+          if (step) {
+            const k = (now - step.t0) / step.dur;
+            uShown = k >= 1 ? REST[step.to] : step.f(k);
+            if (k >= 1) { restIdx = step.to; step = null; Promise.resolve().then(arrive); }
+            forceFrames = Math.max(forceFrames, 2);
+          } else if (STEP) {
+            // at rest the book shows its open page whatever the scroll offset; past the last page it follows the release zone
+            uShown = restIdx === 5 && scrollPos() > y5() + 1 ? Math.max(REST[5], uOfScroll()) : REST[restIdx];
+          } else {
+            const target = uOfScroll();
+            // coarse pointers: ~80 ms damping so a flick does not strobe through frames
+            const k = lenis ? 1 : 1 - Math.exp(-dt / 0.08);
+            uShown = Math.abs(target - uShown) < 0.0004 ? target : uShown + (target - uShown) * k;
+          }
           if (uShown > 0.02) openGate(1);
           if (active === 0 && gate === 1 && !jobs.some(j => !j.hd && j.pass <= 2)) openGate(2);
           // sound: a crunch on every edge-on swap, a soft thud when the pack lands
@@ -1581,7 +1763,7 @@
     /* --- keep the layout right --- */
     let rz = 0;
     // a resize clears the canvases: measure and redraw in the same frame, so no blank pack or wall is ever presented
-    const relayout = () => { measure(); render(); kick(); };
+    const relayout = () => { measure(); if (!locked()) syncScroll(); render(); kick(); };
     const remeasure = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(relayout); };
     on(window, 'resize', remeasure);
     on(window, 'orientationchange', remeasure);
@@ -1592,7 +1774,10 @@
 
     measure();
     if (FROZEN) { uShown = book.u; restIdx = pageOf(book.u); openGate(2); }
-    else { uShown = uOfScroll(); restIdx = REST.reduce((b, r, i) => (Math.abs(r - uShown) < Math.abs(REST[b] - uShown) ? i : b), 0); }
+    else {
+      uShown = uOfScroll(); restIdx = REST.reduce((b, r, i) => (Math.abs(r - uShown) < Math.abs(REST[b] - uShown) ? i : b), 0);
+      if (STEP) { if (scrollPos() > y5() + 1) { restIdx = 5; fromBelow = true; } else { uShown = REST[restIdx]; syncScroll(); } }
+    }
     // the loader (js/loader.js) covers the first visit: the intro starts as the cover begins to dissolve
     if (window.FDLoader && !window.FDLoader.loaded) window.FDLoader.done.then(() => { if (!ac.signal.aborted) startIntro(); });
     else startIntro();
@@ -1603,7 +1788,7 @@
     waitReady();
 
     return () => {
-      ac.abort(); cancelAnimationFrame(raf); cancelAnimationFrame(rz); clearTimeout(snapTimer); running = true; visible = false;
+      ac.abort(); cancelAnimationFrame(raf); cancelAnimationFrame(rz); clearTimeout(settleTimer); cancelSnap(); running = true; visible = false;
       io && io.disconnect();
       if (lenis) { if (lenisRaf && window.gsap) window.gsap.ticker.remove(lenisRaf); lenis.destroy(); }
       const y = uOfScroll();

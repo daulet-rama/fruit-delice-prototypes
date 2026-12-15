@@ -10,7 +10,7 @@
   var SLOW = arg('slow'), FREEZE = Math.min(1, arg('freeze')), DEBUG = SLOW >= 0 || FREEZE >= 0, KEY = 'fd-loader';
   var mm = function (q) { return !!(w.matchMedia && w.matchMedia(q).matches); }, RM = mm('(prefers-reduced-motion: reduce)');
   var seen; try { seen = sessionStorage.getItem(KEY); } catch (e) {}
-  var items = [], hold = { w: 4, f: 0 }, lo = 0, f0 = 0, p = 0, phase = 0, shownAt = 0, capped = 0, keep = [], last = 0, raf = 0, book = 0, doneR, goneR;
+  var items = [], hold = { w: 4, f: 0 }, lo = 0, f0 = 0, p = 0, phase = 0, shownAt = 0, capped = 0, keep = [], last = 0, raf = 0, book = 0, fullAt = 0, doneR, goneR;
   var api = w.FDLoader = {
     done: new Promise(function (r) { doneR = r; }), // page revealed: start the intro
     gone: new Promise(function (r) { goneR = r; }), // loader node removed
@@ -70,8 +70,11 @@
     var fr = function (x) { return (((Math.round(x / 5) % 72) + 72) % 72) + 1; };
     var hdAll = (q.hd && q.hd.frames) || A.hold || [], hd = A.hold || hdAll, pose = !deep && A.hero && isFinite(A.hero.deg) ? A.hero.deg : 0;
     var near = [fr(pose - 5), fr(pose), fr(pose + 5)], want = hd.concat([1, 19, 55], near);
+    // phones and slow networks: exactly the engine's sparse set for the first screen (front, +-15, the title pose, the two
+    // edge-on frames), nothing it will not draw; the rest of the whip follows from the engine once the page is revealed
+    if (phone || slow) want = [1, fr(15), fr(-15), fr(pose), 19, 55];
     want.forEach(function (n, i) {
-      if (want.indexOf(n) === i && (q.frames || []).indexOf(n) >= 0 && (!slow || (n <= 19 ? n - 1 : n - 73) % 2 === 0)) add(img(dir(q.sd.dir) + nn(n)), 1);
+      if (want.indexOf(n) === i && (q.frames || []).indexOf(n) >= 0) add(img(dir(q.sd.dir) + nn(n)), 1);
     });
     // HD only where the engine will draw it (slot x DPR above the 720 px set; the title slot is ~0.78 of the viewport height),
     // and never the title pose itself: its HD frame is the page's own hero image
@@ -123,7 +126,8 @@
     if (!phase && ui && +getComputedStyle(ui).opacity > 0) onShow();
     var dt = last ? Math.min(0.064, (t - last) / 1000) : 0, tg = target(), gap = tg - p;
     last = t;
-    if (gap > 0) p = Math.min(tg, p + Math.min(dt * (capped ? 5 : 1.6), Math.max(dt * (tg >= 1 ? 0.9 : 0.3), gap * (1 - Math.exp(-dt / 0.2)))));
+    // once everything is in, the chip finishes drying at 3.2/s: the cover never keeps a ready page waiting
+    if (gap > 0) p = Math.min(tg, p + Math.min(dt * (capped ? 5 : tg >= 1 ? 3.2 : 1.6), Math.max(dt * (tg >= 1 ? 2.4 : 0.3), gap * (1 - Math.exp(-dt / 0.2)))));
     if (dr) {
       if (RM) dr.style.opacity = p.toFixed(3);
       else dr.style.webkitMaskPosition = dr.style.maskPosition = '0 ' + (19.4 + 51.6 * p).toFixed(2) + '%';
@@ -137,7 +141,10 @@
     if (phase > 1 || FREEZE >= 0 || !(capped || (items.indexOf(hold) < 0 && frac() >= 1))) return;
     if (!phase) { phase = 2; el.classList.add('fdl--off'); return reveal(160); }
     if (d.hidden) return reveal(0);
-    if (p >= 0.999 && now() - shownAt >= 700) exit(); // ≥700 ms on screen
+    if (!fullAt) fullAt = now();
+    // on screen for at least 700 ms, so it never flashes; when the critical set was already in as the mark faded up
+    // (within 300 ms), 450 ms is enough for the chip to dry and the offer is not kept waiting
+    if (p >= 0.999 && now() - shownAt >= (fullAt - shownAt < 300 ? 450 : 700)) exit();
   }
 
   /* exit: crunch (squash 4 %, 3-5 crumbs with gravity), then the dissolve */
@@ -147,7 +154,7 @@
     chip.animate([{ transform: 'none' }, { transform: 'scale(1.03,.96)', offset: 0.3 }, { transform: 'scale(.994,1.008)', offset: 0.68 }, { transform: 'none' }],
       { duration: 360, easing: 'cubic-bezier(.3,.7,.4,1)' });
     for (var n = 3 + (Math.random() * 3 | 0), i = 0; i < n; i++) crumb(i, n);
-    setTimeout(function () { reveal(420); }, 260);
+    setTimeout(function () { reveal(380); }, 120); // the dissolve starts under the crunch: the page (and its offer) is there ~0.5 s after the fill
   }
   var SHAPES = ['10% 30%,60% 0,100% 45%,70% 100%,15% 80%', '0 50%,40% 5%,95% 20%,80% 90%,30% 100%', '20% 10%,90% 30%,100% 80%,40% 100%,0 60%'];
   var TONES = ['#FFD98A,#F08A2A', '#FBC25A,#E5661D', '#F7A53A,#C9521A'];
