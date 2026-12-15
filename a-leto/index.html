@@ -11,100 +11,113 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,800;1,500;1,800&family=Manrope:wght@500;700&display=swap">
-<link rel="preload" as="image" href="a/pouch/melon_hero34.webp" media="(min-width: 761px)" fetchpriority="high">
-<link rel="preload" as="image" href="a/pouch/melon_hero34_m.webp" media="(max-width: 760px)" fetchpriority="high">
+<link rel="preload" as="image" href="a/pouch/melon_hero34.webp" imagesrcset="a/pouch/melon_hero34_m.webp 600w, a/pouch/melon_hero34.webp 1200w" imagesizes="(max-width: 760px) 62vw, 36vw" fetchpriority="high">
 <link rel="stylesheet" href="css/style.css">
-<script>document.documentElement.classList.add('js');</script>
+<style>/* every asset URL lives here, relative to the site folder */
+body, .book__grain, .scene { background-image: url(a/grain.webp); }
+.sun__leaves { background-image: url(a/leaf.webp); }
+.sun__glow { background-image: url(a/glow.webp); }
+.hero__cast { -webkit-mask-image: url(a/pouch/melon_hero34_m.webp); mask-image: url(a/pouch/melon_hero34_m.webp); }
+@media (max-width: 760px) {
+  .sun__leaves { background-image: url(a/leaf_m.webp); }
+  .sun__glow { background-image: url(a/glow_m.webp); }
+}
+</style>
+<script>
+  /* motion allowed -> the whole page becomes one pinned picture book (main.js); falls back to the static book */
+  (function (d) {
+    d.classList.add('js');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]static\b/.test(location.search)) {
+      d.classList.add('pin');
+      setTimeout(function () { if (!d.classList.contains('pin-ready')) d.classList.remove('pin'); }, 8000);
+    }
+  })(document.documentElement);
+</script>
 </head>
 <body>
 <a class="skip" href="#vkusy">К вкусам</a>
 
-<!-- dappled sunlight: real leaf shadows multiplied over the whole page -->
-<div class="sun" aria-hidden="true"><div class="sun__drift"><div class="sun__leaves"></div></div><div class="sun__glow"></div></div>
+<!-- sunlight through leaves: real leaf shadows multiplied over the page + warm light in the gaps -->
+<div class="sun" aria-hidden="true"><div class="sun__drift"><div class="sun__leaves"></div></div></div>
+<div class="sunlight" aria-hidden="true"><div class="sun__drift"><div class="sun__glow"></div></div></div>
 
 <header class="top">
-  <a class="top__logo" href="#top" aria-label="Fruit Delice, наверх"><img src="a/logo_color.webp" alt="Fruit Delice" width="440" height="268"></a>
-  <a class="btn btn--pill top__buy" href="#buy" data-buy-anchor>Где купить</a>
+  <a class="top__logo" href="#top" aria-label="Fruit Delice, наверх"><img src="a/logo_color.webp" alt="" width="440" height="268"></a>
+  <a class="btn btn--pill top__buy" href="#buy">Где купить</a>
 </header>
 
-<main id="top">
-  <!-- HERO: storybook title page -->
-  <section class="hero" aria-labelledby="hero-title">
-    <h1 class="hero__title" id="hero-title"><span class="hero__w1">Лето</span> <span class="hero__w2">хрустит.</span></h1>
+<main class="book" id="top">
+  <div class="book__stage">
+    <canvas class="flood" aria-hidden="true"></canvas>
+    <div class="book__grain" aria-hidden="true"></div>
 
-    <div class="hero__stage">
-      <div class="hero__cast" aria-hidden="true"></div>
-      <div class="hero__contact" aria-hidden="true"></div>
-      <picture>
-        <source media="(max-width: 760px)" srcset="a/pouch/melon_hero34_m.webp">
-        <img class="hero__pouch" src="a/pouch/melon_hero34.webp" width="960" height="1280" alt="Пакет Fruit Delice «Фруктовые снеки из дыни», 50 г" fetchpriority="high">
-      </picture>
-      <div class="hero__chips" aria-hidden="true"></div>
-    </div>
-
-    <div class="hero__copy">
-      <p class="hero__lead">Тонкие хрустящие чипсы из&nbsp;дыни, арбуза, абрикоса и&nbsp;сливы.</p>
-      <div class="hero__actions">
-        <a class="btn btn--primary" href="#vkusy" data-jump="0">Попробовать хруст
+    <!-- title page -->
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 class="hero__title" id="hero-title"><span class="hero__w1">Лето</span> <span class="hero__w2">хрустит.</span></h1>
+      <div class="hero__stage">
+        <div class="hero__castwrap" aria-hidden="true"><div class="hero__cast"></div></div>
+        <div class="hero__contact" aria-hidden="true"></div>
+        <img class="hero__pouch" src="a/pouch/melon_hero34.webp" srcset="a/pouch/melon_hero34_m.webp 600w, a/pouch/melon_hero34.webp 1200w" sizes="(max-width: 760px) 62vw, 36vw" width="1200" height="1600" alt="Пакет Fruit Delice «Фруктовые снеки из дыни», 50 г" fetchpriority="high">
+        <div class="hero__chips" aria-hidden="true"></div>
+      </div>
+      <div class="hero__copy">
+        <p class="hero__lead">Тонкие хрустящие чипсы из&nbsp;дыни, арбуза, абрикоса и&nbsp;сливы.</p>
+        <a class="btn btn--primary hero__cta" href="#vkusy" data-jump="0">Попробовать хруст
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m0 0-6-6m6 6 6-6"/></svg></a>
       </div>
-    </div>
+      <ul class="hero__claims">
+        <li>Без добавления сахара*</li>
+        <li>Без консервантов</li>
+        <li>Только фрукт</li>
+        <li>50&nbsp;г</li>
+      </ul>
+    </section>
 
-    <ul class="hero__claims">
-      <li>Без добавления сахара*</li>
-      <li>Без консервантов</li>
-      <li>Только фрукт</li>
-      <li>50&nbsp;г</li>
-    </ul>
-  </section>
+    <!-- four spreads, one flavour each -->
+    <section class="story" id="vkusy" aria-label="Четыре вкуса">
+      <article class="scene is-far scene--r scene--melon" id="melon" data-flavor="melon" style="--c:#F2A622;--ink:#1E4602">
+        <img class="scene__pile" src="a/chips/melon_pile.webp" srcset="a/chips/melon_pile_m.webp 420w, a/chips/melon_pile.webp 760w" sizes="(max-width: 760px) 46vw, 26vw" width="760" height="531" loading="lazy" decoding="async" alt="">
+        <figure class="scene__page"><img src="a/photo/melon_page.webp" srcset="a/photo/melon_page_m.webp 560w, a/photo/melon_page.webp 1000w" sizes="(max-width: 760px) 52vw, 40vw" width="1000" height="1250" loading="lazy" decoding="async" alt="Дынные чипсы и долька дыни на светлой бумаге в тени листвы"></figure>
+        <div class="scene__text">
+          <h2 class="scene__name"><span>Дыня</span></h2>
+          <p class="scene__line"><span>Янтарный хруст, сладкий как&nbsp;июль</span></p>
+        </div>
+        <img class="scene__pouch" src="a/pouch/melon_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из дыни, 50 г">
+        <div class="scene__chips" aria-hidden="true"></div>
+      </article>
 
-  <!-- SIGNATURE: pinned storybook, one flavour = one scene -->
-  <section class="story" id="vkusy" aria-label="Четыре вкуса">
-    <div class="story__pin">
-      <div class="story__scenes">
-        <article class="scene" id="melon" data-flavor="melon" style="--c:#F2A622;--ink:#1E4602;--ink-soft:#1E4602">
-          <div class="scene__text">
-            <h2 class="scene__name"><span>Дыня</span></h2>
-            <p class="scene__line"><span>Янтарный хруст, сладкий как&nbsp;июль</span></p>
-          </div>
-          <figure class="scene__page"><img src="a/photo/melon_sun_v.webp" width="720" height="900" loading="lazy" decoding="async" alt="Дынные чипсы и долька дыни на светлой бумаге в тени листвы"></figure>
-          <img class="scene__pouch" src="a/pouch/melon_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из дыни, 50 г">
-          <div class="scene__chips" aria-hidden="true"></div>
-        </article>
-        <article class="scene" id="watermelon" data-flavor="watermelon" style="--c:#E3342C;--ink:#FFF6E0;--ink-soft:#FFF6E0">
-          <div class="scene__text">
-            <h2 class="scene__name"><span>Арбуз</span></h2>
-            <p class="scene__line"><span>Сочное лето, сухой хруст</span></p>
-          </div>
-          <figure class="scene__page"><img src="a/photo/watermelon_sun_v.webp" width="720" height="900" loading="lazy" decoding="async" alt="Арбузные чипсы и ломти арбуза на светлой бумаге в тени листвы"></figure>
-          <img class="scene__pouch" src="a/pouch/watermelon_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из арбуза, 50 г">
-          <div class="scene__chips" aria-hidden="true"></div>
-        </article>
-        <article class="scene" id="apricot" data-flavor="apricot" style="--c:#F07423;--ink:#143404;--ink-soft:#143404">
-          <div class="scene__text">
-            <h2 class="scene__name"><span>Абрикос</span></h2>
-            <p class="scene__line"><span>Солнечный хруст с&nbsp;кислинкой</span></p>
-          </div>
-          <figure class="scene__page"><img src="a/photo/apricot_sun_v.webp" width="720" height="900" loading="lazy" decoding="async" alt="Абрикосовые чипсы и спелые абрикосы на светлой бумаге в тени листвы"></figure>
-          <img class="scene__pouch" src="a/pouch/apricot_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из абрикоса, 50 г">
-          <div class="scene__chips" aria-hidden="true"></div>
-        </article>
-        <article class="scene" id="plum" data-flavor="plum" style="--c:#7B3279;--ink:#FFF6E0;--ink-soft:#FFF6E0">
-          <div class="scene__text">
-            <h2 class="scene__name"><span>Слива</span></h2>
-            <p class="scene__line"><span>Глубокий вкус, тёмный хруст</span></p>
-          </div>
-          <figure class="scene__page"><img src="a/photo/plum_sun_v.webp" width="720" height="900" loading="lazy" decoding="async" alt="Сливовые чипсы и сливы на светлой бумаге в тени листвы"></figure>
-          <img class="scene__pouch" src="a/pouch/plum_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из сливы, 50 г">
-          <div class="scene__chips" aria-hidden="true"></div>
-        </article>
-      </div>
+      <article class="scene is-far scene--l scene--watermelon" id="watermelon" data-flavor="watermelon" style="--c:#E3342C;--ink:#FFF6E0">
+        <img class="scene__pile" src="a/chips/watermelon_pile.webp" srcset="a/chips/watermelon_pile_m.webp 420w, a/chips/watermelon_pile.webp 760w" sizes="(max-width: 760px) 46vw, 26vw" width="760" height="535" loading="lazy" decoding="async" alt="">
+        <figure class="scene__page"><img src="a/photo/watermelon_page.webp" srcset="a/photo/watermelon_page_m.webp 560w, a/photo/watermelon_page.webp 1000w" sizes="(max-width: 760px) 52vw, 38vw" width="1000" height="1241" loading="lazy" decoding="async" alt="Рука держит арбузные чипсы на фоне коралловой стены в солнечных пятнах"></figure>
+        <div class="scene__text">
+          <h2 class="scene__name"><span>Арбуз</span></h2>
+          <p class="scene__line"><span>Сочное лето, сухой хруст</span></p>
+        </div>
+        <img class="scene__pouch" src="a/pouch/watermelon_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из арбуза, 50 г">
+        <div class="scene__chips" aria-hidden="true"></div>
+      </article>
 
-      <!-- shared turntable (pinned mode only) -->
-      <div class="turn" role="img" aria-label="Пакет Fruit Delice из дыни, 50 г">
-        <div class="turn__shadow" aria-hidden="true"></div>
-        <canvas class="turn__canvas" aria-hidden="true"></canvas>
-      </div>
+      <article class="scene is-far scene--r scene--apricot" id="apricot" data-flavor="apricot" style="--c:#F07423;--ink:#143404">
+        <img class="scene__pile" src="a/chips/apricot_pile.webp" srcset="a/chips/apricot_pile_m.webp 420w, a/chips/apricot_pile.webp 760w" sizes="(max-width: 760px) 46vw, 26vw" width="760" height="523" loading="lazy" decoding="async" alt="">
+        <figure class="scene__page"><img src="a/photo/apricot_page.webp" srcset="a/photo/apricot_page_m.webp 640w, a/photo/apricot_page.webp 1179w" sizes="(max-width: 760px) 64vw, 46vw" width="1179" height="940" loading="lazy" decoding="async" alt="Абрикосовые чипсы, спелые абрикосы и листья на светлой бумаге в солнечных пятнах"></figure>
+        <div class="scene__text">
+          <h2 class="scene__name"><span>Абрикос</span></h2>
+          <p class="scene__line"><span>Солнечный хруст с&nbsp;кислинкой</span></p>
+        </div>
+        <img class="scene__pouch" src="a/pouch/apricot_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из абрикоса, 50 г">
+        <div class="scene__chips" aria-hidden="true"></div>
+      </article>
+
+      <article class="scene is-far scene--l scene--plum" id="plum" data-flavor="plum" style="--c:#7B3279;--ink:#FFF6E0">
+        <img class="scene__pile" src="a/chips/plum_pile.webp" srcset="a/chips/plum_pile_m.webp 420w, a/chips/plum_pile.webp 760w" sizes="(max-width: 760px) 46vw, 26vw" width="760" height="494" loading="lazy" decoding="async" alt="">
+        <figure class="scene__page"><img src="a/photo/plum_page.webp" srcset="a/photo/plum_page_m.webp 560w, a/photo/plum_page.webp 896w" sizes="(max-width: 760px) 52vw, 42vw" width="896" height="1112" loading="lazy" decoding="async" alt="Рука держит сливовые чипсы на фоне сиреневой стены в тени листвы"></figure>
+        <div class="scene__text">
+          <h2 class="scene__name"><span>Слива</span></h2>
+          <p class="scene__line"><span>Глубокий вкус, тёмный хруст</span></p>
+        </div>
+        <img class="scene__pouch" src="a/pouch/plum_front.webp" width="600" height="800" loading="lazy" decoding="async" alt="Пакет Fruit Delice из сливы, 50 г">
+        <div class="scene__chips" aria-hidden="true"></div>
+      </article>
 
       <nav class="switch" aria-label="Выбрать вкус">
         <button type="button" class="switch__btn" data-jump="0" aria-pressed="true" style="--dot:#F2A622">Дыня</button>
@@ -112,21 +125,28 @@
         <button type="button" class="switch__btn" data-jump="2" aria-pressed="false" style="--dot:#F07423">Абрикос</button>
         <button type="button" class="switch__btn" data-jump="3" aria-pressed="false" style="--dot:#7B3279">Слива</button>
       </nav>
-    </div>
-  </section>
+    </section>
 
-  <!-- CLOSE -->
-  <section class="close" id="buy" aria-labelledby="close-title">
-    <h2 class="close__title" id="close-title">Хочу все&nbsp;четыре</h2>
-    <div class="close__stage">
-      <div class="close__contact" aria-hidden="true"></div>
-      <picture>
-        <source media="(max-width: 760px)" srcset="a/pouch/lineup_m.webp">
-        <img class="close__lineup" src="a/pouch/lineup.webp" width="1800" height="828" loading="lazy" decoding="async" alt="Четыре пакета Fruit Delice: дыня, арбуз, абрикос, слива">
-      </picture>
+    <!-- the one pack that turns through the whole book (canvas; the scene images above are its text equivalent) -->
+    <div class="turn" aria-hidden="true">
+      <div class="turn__shadow"></div>
+      <canvas class="turn__canvas"></canvas>
     </div>
-    <div class="close__buy" data-buy-list></div>
-  </section>
+
+    <!-- last page -->
+    <section class="close is-far" id="buy" aria-labelledby="close-title">
+      <h2 class="close__title" id="close-title"><span>Хочу все&nbsp;четыре</span></h2>
+      <div class="close__stage">
+        <div class="close__contact" aria-hidden="true"></div>
+        <img class="close__lineup" src="a/pouch/lineup.webp" srcset="a/pouch/lineup_m.webp 900w, a/pouch/lineup.webp 1800w" sizes="(max-width: 760px) 94vw, 62vw" width="1800" height="828" loading="lazy" decoding="async" alt="Четыре пакета Fruit Delice: дыня, арбуз, абрикос, слива">
+      </div>
+      <div class="close__buy" data-buy-list>
+        <a class="btn btn--shop btn--primary" href="#buy">Wildberries</a>
+        <a class="btn btn--shop btn--primary" href="#buy">Ozon</a>
+        <a class="btn btn--shop btn--ghost" href="#buy">Оптом и для магазинов</a>
+      </div>
+    </section>
+  </div>
 </main>
 
 <footer class="foot">

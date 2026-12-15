@@ -1,4 +1,7 @@
-/* Fruit Delice — «Лето хрустит»: sunny editorial storybook */
+/* Fruit Delice — «Лето хрустит»: a sunny picture book.
+   Two modes share one rest layout:
+   - static book (reduced motion / no JS): hero, four stacked spreads, last page;
+   - html.pin (motion allowed): the whole book is one pinned stage, js/main.js turns the pages. */
 :root {
   --cream: #FFF6E0;
   --cream-2: #FFFAEE;
@@ -12,8 +15,8 @@
   --sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --pad: clamp(20px, 4.2vw, 64px);
-  --focus: var(--green);
-  --shade: 40 26 0; /* warm shadow rgb */
+  --shade: 46 28 4;               /* warm shadow rgb */
+  --ring: 0 0 0 3px var(--cream);
   color-scheme: light;
   scrollbar-color: var(--green) var(--cream);
 }
@@ -22,7 +25,7 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
-  background: var(--cream) url("../a/grain.webp");
+  background-color: var(--cream);
   color: var(--green);
   font: 500 1.0625rem/1.5 var(--sans);
   caret-color: var(--green);
@@ -35,7 +38,8 @@ img { display: block; max-width: 100%; }
 ::-webkit-scrollbar-track { background: var(--cream); }
 ::-webkit-scrollbar-thumb { background: var(--green); border-radius: 10px; border: 3px solid var(--cream); }
 
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 999px; }
+/* double ring: cream inside, green outside, so focus reads on cream, amber, red and plum alike */
+:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; box-shadow: var(--ring); border-radius: 999px; }
 
 .skip {
   position: fixed; left: 16px; top: 12px; z-index: 100;
@@ -47,20 +51,21 @@ img { display: block; max-width: 100%; }
 
 .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-/* ---------- dappled sunlight ---------- */
-.sun {
-  position: fixed; inset: 0; z-index: 40; pointer-events: none;
-  mix-blend-mode: multiply; overflow: hidden;
-}
+/* ---------- sunlight: leaf shadows (multiply) + warm light in the gaps (screen) ---------- */
+.sun, .sunlight { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.sun { z-index: 40; mix-blend-mode: multiply; }
+/* static book: a gentle light pass on top; pinned book: the light is moved under the content (it lights the walls,
+   not the pack and the photos) by main.js */
+.sunlight { z-index: 41; mix-blend-mode: screen; opacity: calc(var(--glow-o, .3) * .5); }
+.pin-ready .sunlight { position: absolute; z-index: 1; opacity: var(--glow-o, .3); }
 .sun__drift { position: absolute; inset: -16% -12%; transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0); }
-.sun__leaves {
+.sun__leaves, .sun__glow {
   position: absolute; inset: 0;
-  background: url("../a/leaf.webp") 0 0 / cover no-repeat;
-  opacity: var(--leaf-o, .5);
+  background-position: 0 0; background-size: cover; background-repeat: no-repeat;
   transform-origin: 8% 4%;
   animation: leaves 34s ease-in-out infinite alternate;
-  will-change: transform;
 }
+.sun__leaves { opacity: var(--leaf-o, .42); }
 @keyframes leaves {
   0%   { transform: translate3d(-1.6%, -1.2%, 0) rotate(-1.1deg) scale(1.03); }
   35%  { transform: translate3d(.6%, .5%, 0) rotate(.4deg) scale(1.05); }
@@ -76,8 +81,11 @@ img { display: block; max-width: 100%; }
   pointer-events: none;
 }
 .top > * { pointer-events: auto; }
+.top__logo { position: relative; display: block; border-radius: 12px; }
 .top__logo img { width: auto; height: 62px; }
-.top__buy { position: fixed; right: var(--pad); top: 24px; z-index: 31; }
+.top__buy { position: fixed; right: var(--pad); top: 24px; z-index: 31; transition: opacity .3s ease, translate .3s var(--ease-out), background-color .2s ease; }
+.top__buy.is-hidden { opacity: 0; pointer-events: none; translate: 0 -10px; }
+.top__buy.is-hidden:focus-visible { opacity: 1; pointer-events: auto; translate: none; }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -85,15 +93,16 @@ img { display: block; max-width: 100%; }
   min-height: 52px; padding: 0 26px; border-radius: 999px;
   font: 700 1rem/1 var(--sans); letter-spacing: .005em; text-decoration: none;
   border: 2px solid transparent; cursor: pointer;
-  transition: background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .25s ease;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
 }
 .btn .ico { transition: transform .35s var(--ease-out); }
 .btn--primary, .btn--pill {
   background: var(--green); color: var(--cream);
   box-shadow: 0 14px 26px -16px rgb(var(--shade) / .75), 0 2px 4px rgb(var(--shade) / .12);
 }
+.btn--primary:focus-visible, .btn--pill:focus-visible { box-shadow: var(--ring), 0 14px 26px -16px rgb(var(--shade) / .75); }
 .btn--primary:hover, .btn--pill:hover { background: var(--green-2); }
-.btn--primary:hover .ico { transform: translateY(3px); }
+.hero__cta:hover .ico { transform: translateY(3px); }
 .btn--pill { min-height: 44px; padding: 0 20px; font-size: .9375rem; }
 .btn--ghost { background: transparent; color: var(--green); border-color: var(--green); }
 .btn--ghost:hover { background: var(--green); color: var(--cream); }
@@ -101,12 +110,18 @@ img { display: block; max-width: 100%; }
 .btn--shop:hover .ico { transform: translate(2px, -2px); }
 .btn:active { transform: translateY(1px); }
 
-/* ---------- HERO ---------- */
+/* ---------- the book ---------- */
+.book__stage { position: relative; }
+.flood, .book__grain, .turn { display: none; }
+
+/* ---------- HERO: title page ---------- */
 .hero {
   position: relative; height: max(100svh, 640px); min-height: 600px;
   overflow: hidden; isolation: isolate;
-  background:
-    radial-gradient(64% 52% at 58% 52%, rgb(255 226 156 / .55), transparent 72%);
+}
+.hero::before { /* the sun spot the pack stands in */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(44% 46% at 50% 66%, rgb(255 228 160 / .5), transparent 72%);
 }
 .hero__title {
   position: absolute; z-index: 2; left: 0; right: 0; top: clamp(96px, 12.5vh, 128px);
@@ -116,42 +131,48 @@ img { display: block; max-width: 100%; }
 }
 .hero__w2 { font-style: italic; }
 .hero__stage {
-  position: absolute; z-index: 3; left: 50%; bottom: 1.5vh;
-  height: min(74vh, 64vw); aspect-ratio: 3 / 4;
-  transform: translateX(-50%);
+  position: absolute; z-index: 3; left: 50%; bottom: 7vh;
+  height: min(70vh, 60vw); aspect-ratio: 3 / 4;
+  translate: -50% 0;
 }
 .hero__pouch { position: relative; z-index: 2; width: 100%; height: 100%; object-fit: contain; }
-.hero__contact {
-  position: absolute; z-index: 1; left: 22%; right: 22%; bottom: 5.2%; height: 6%;
-  background: radial-gradient(closest-side, rgb(var(--shade) / .55), rgb(var(--shade) / .18) 55%, transparent);
-  filter: blur(3px);
+/* contact shadow at the real base (alpha bottom = 94.8 % of the render) */
+.hero__contact, .turn__shadow {
+  position: absolute; z-index: 1; left: 50%; bottom: 2.2%; width: 80%; height: 6%;
+  translate: -50% 0;
+  background: radial-gradient(closest-side, rgb(var(--shade) / .5), rgb(var(--shade) / .22) 58%, transparent);
+  filter: blur(2.5px);
 }
-/* long sun shadow falling back-right, made from the pouch itself */
-.hero__cast {
+.hero__contact::before, .turn__shadow::before {
+  content: ""; position: absolute; left: 12%; right: 12%; top: 30%; bottom: 30%;
+  background: radial-gradient(closest-side, rgb(var(--shade) / .9), rgb(var(--shade) / .5) 60%, transparent);
+  filter: blur(1px);
+}
+.hero__shadowpass { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hero__stage.has-shadow .hero__contact { display: none; }
+.pin .hero__shadowpass { z-index: 2; }
+/* long warm sun shadow from the pack's own silhouette, falling back-left */
+.hero__castwrap {
   position: absolute; z-index: 0; inset: 0;
-  background: url("../a/pouch/melon_hero34.webp") center / contain no-repeat;
-  filter: brightness(0) blur(7px);
-  opacity: .16;
-  transform-origin: 50% 93%;
-  transform: translateX(3%) skewX(-52deg) scaleY(.42);
-  -webkit-mask-image: linear-gradient(to top, #000 55%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 55%, transparent 100%);
+  transform-origin: 50% 94.8%;
+  transform: skewX(42deg) scaleY(.36);
+  filter: blur(3px); opacity: .46;
+  -webkit-mask-image: linear-gradient(to top, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 35%, transparent 100%);
 }
-.hero__chips { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.chip {
-  position: absolute; width: var(--w); height: auto;
-  filter: drop-shadow(16px 24px 10px rgb(var(--shade) / .26));
-  transform: translate3d(calc(var(--mx, 0) * var(--d) * 1px), calc(var(--my, 0) * var(--d) * 1px), 0) rotate(var(--rot));
+.hero__cast {
+  position: absolute; inset: 0; background: #5C3A0C;
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
-.chip__float { animation: float var(--t, 7s) ease-in-out infinite alternate; animation-delay: var(--delay, 0s); }
-@keyframes float {
-  from { translate: 0 -6px; rotate: -2deg; }
-  to   { translate: 0 8px;  rotate: 3deg; }
-}
+.hero__chips { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.chip { position: absolute; height: auto; }
+.chip--lie { filter: drop-shadow(1px 3px 1.5px rgb(var(--shade) / .5)) drop-shadow(5px 9px 9px rgb(var(--shade) / .2)); }
+.chip--air { filter: drop-shadow(20px 34px 14px rgb(var(--shade) / .2)); animation: hover 7s ease-in-out infinite alternate; }
+@keyframes hover { from { translate: 0 -5px; } to { translate: 0 7px; } }
 
-.hero__copy {
-  position: absolute; z-index: 5; left: var(--pad); bottom: 11vh; width: min(27vw, 360px);
-}
+.hero__copy { position: absolute; z-index: 5; left: var(--pad); bottom: 11vh; width: min(27vw, 360px); }
 .hero__lead { margin: 0 0 22px; font-size: clamp(1.0625rem, 1.25vw, 1.25rem); line-height: 1.45; text-wrap: pretty; }
 .hero__claims {
   position: absolute; z-index: 5; right: var(--pad); bottom: 11vh;
@@ -162,57 +183,78 @@ img { display: block; max-width: 100%; }
 .hero__claims li:last-child { border-bottom: 1.5px solid rgb(30 70 2 / .28); }
 .hero__claims .ico { width: 18px; height: 18px; color: var(--green); }
 
-/* ---------- STORY (static default = reduced motion / no JS) ---------- */
+/* ---------- STORY: four spreads (rest layout shared by both modes) ---------- */
 .story { position: relative; }
-.story__pin { position: relative; display: flex; flex-direction: column; }
 .scene {
-  --r: 1; --rp: 1; --fall: .45; --flood: 150%;
-  --ox: 58%; --oy: 52%;
+  --fall: .5;
   position: relative; min-height: max(100svh, 640px); overflow: hidden;
-  background: var(--c) url("../a/grain.webp");
+  background-color: var(--c);
   color: var(--ink);
 }
-.scene__text { position: absolute; z-index: 3; left: var(--pad); top: 17vh; width: 44vw; }
+.scene__text { position: absolute; z-index: 4; left: var(--pad); top: 15vh; width: min(46vw, 660px); }
+.scene--l .scene__text { left: auto; right: var(--pad); text-align: right; }
 .scene__name {
   margin: 0; overflow: hidden; padding-bottom: .14em; margin-bottom: -.14em;
   font: 800 min(10.4vw, 19vh)/.92 var(--serif); letter-spacing: -.025em;
 }
-.scene__name span, .scene__line span { display: block; transform: translate3d(0, calc((1 - var(--r)) * 108%), 0); }
 .scene__line {
-  margin: 2.2vh 0 0; overflow: hidden; max-width: 15ch;
+  margin: 2.2vh 0 0; overflow: hidden; max-width: 15ch; padding-bottom: .1em;
   font: italic 500 clamp(1.5rem, 2.3vw, 2.25rem)/1.18 var(--serif);
 }
-.scene__line span { transform: translate3d(0, calc((1 - var(--r)) * 130%), 0); }
+.scene--l .scene__line { margin-left: auto; }
+.scene__name span, .scene__line span { display: block; }
+
+/* the still life, printed as a page: cream border, slight turn, real shadow, bleeding off one edge */
 .scene__page {
   position: absolute; z-index: 2; margin: 0;
-  right: 6.5vw; top: 14vh; width: min(25vw, 37vh); aspect-ratio: 4 / 5;
-  padding: clamp(6px, .6vw, 10px); background: var(--cream-2);
-  box-shadow: 0 34px 60px -26px rgb(var(--shade) / .55), 0 3px 8px rgb(var(--shade) / .14);
-  transform: translate3d(calc((1 - var(--rp)) * 60vw), calc((1 - var(--rp)) * -10vh), 0) rotate(calc(4deg + (1 - var(--rp)) * 18deg));
+  width: var(--pw); aspect-ratio: var(--pa);
+  padding: clamp(7px, .62vw, 11px); background: var(--cream-2);
+  box-shadow: 0 40px 70px -30px rgb(var(--shade) / .6), 0 4px 10px rgb(var(--shade) / .16);
+  rotate: var(--prot);
 }
-.scene__page img { width: 100%; height: 100%; object-fit: cover; }
-.scene__pouch {
-  position: absolute; z-index: 4; left: var(--ox); top: var(--oy);
-  height: min(74vh, 60vw); width: auto; aspect-ratio: 3 / 4;
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 26px 24px rgb(var(--shade) / .28));
-}
-.scene__chips { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.scene .chip { filter: drop-shadow(14px 22px 12px rgb(var(--shade) / .3)); }
-.fall {
-  position: absolute; left: var(--x); top: 0; width: var(--w); height: auto;
-  transform: translate3d(0, calc(var(--y0) + var(--fall) * var(--dy)), 0) rotate(calc(var(--rot) + var(--fall) * var(--spin)));
-  filter: drop-shadow(14px 22px 12px rgb(var(--shade) / .3));
-}
+.scene__page img { width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); }
+.scene--melon .scene__page      { --pw: min(40vw, 70vh); --pa: 4 / 5;   right: -4vw; top: 11vh;  --prot: 2.5deg; --pos: 50% 62%; }
+.scene--watermelon .scene__page { --pw: min(38vw, 66vh); --pa: 4 / 5;   left: -5vw;  top: 15vh;  --prot: -3.5deg; --pos: 30% 50%; }
+.scene--apricot .scene__page    { --pw: min(46vw, 82vh); --pa: 5 / 4;   right: -6vw; bottom: -5vh; --prot: -2deg; --pos: 60% 50%; }
+.scene--plum .scene__page       { --pw: min(42vw, 72vh); --pa: 4 / 5;   left: -6vw;  top: -7vh;  --prot: 3deg; --pos: 40% 62%; }
 
-.turn { display: none; }
+/* the pack (static image in the static book; an invisible slot that the canvas pack lands on in pinned mode) */
+.scene__pouch {
+  position: absolute; z-index: 5; left: var(--px); bottom: 11vh;
+  height: min(72vh, 56vw); width: auto; aspect-ratio: 3 / 4;
+  translate: -50% 0;
+  filter: drop-shadow(0 24px 22px rgb(var(--shade) / .26)) drop-shadow(0 3px 3px rgb(var(--shade) / .3));
+}
+.scene--melon { --px: 60vw; }
+.scene--watermelon { --px: 39vw; }
+.scene--apricot { --px: 58vw; }
+.scene--plum { --px: 42vw; }
+
+/* a heap of chips on the floor, on the text side */
+.scene__pile { position: absolute; z-index: 3; bottom: 1vh; width: min(25vw, 42vh); height: auto; }
+.scene--r .scene__pile { left: 3vw; }
+.scene--l .scene__pile { right: 3vw; }
+
+.scene__chips { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.scene__chips--front { z-index: 6; }
+.fall {
+  position: absolute; left: 0; top: 0; width: var(--w); height: auto;
+  translate: calc(var(--x) + var(--fall) * var(--dx)) calc(var(--y0) + var(--fall) * var(--dy));
+  rotate: calc(var(--rot) + var(--fall) * var(--spin));
+  scale: var(--flip, 1) 1;
+  opacity: clamp(0, calc(var(--fall) * 14), 1);
+  filter: drop-shadow(16px 26px 14px rgb(var(--shade) / .26));
+}
 
 .switch {
-  order: -1; position: sticky; top: 84px; z-index: 6; align-self: center;
-  display: flex; gap: 8px; padding: 6px; margin: 16px 0 -66px;
-  border-radius: 999px; background: rgb(255 246 224 / .9);
+  position: sticky; bottom: 16px; z-index: 8; width: max-content; margin: -72px auto 16px;
+  display: flex; gap: 8px; padding: 6px;
+  border-radius: 999px; background: rgb(255 246 224 / .92);
   box-shadow: 0 16px 30px -18px rgb(var(--shade) / .6);
 }
+.switch { transition: opacity .3s ease; }
+.switch.is-tucked { opacity: 0; pointer-events: none; }
+.switch.is-tucked:focus-within { opacity: 1; pointer-events: auto; }
 .switch__btn {
   display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px 0 14px;
   border: 0; border-radius: 999px; background: transparent; color: var(--green);
@@ -227,50 +269,34 @@ img { display: block; max-width: 100%; }
 .switch__btn:hover { background: rgb(30 70 2 / .08); }
 .switch__btn:hover::before { transform: scale(1.25); }
 .switch__btn[aria-pressed="true"] { background: var(--green); color: var(--cream); }
-.switch__btn:focus-visible { outline-color: var(--green); outline-offset: 2px; }
+.switch__btn:focus-visible { outline-offset: 2px; }
 
-/* ---------- STORY pinned mode (JS, motion allowed) ---------- */
-.story.is-pinned .story__pin { display: block; height: 100svh; overflow: hidden; background: var(--cream) url("../a/grain.webp"); }
-.story.is-pinned .story__scenes { position: absolute; inset: 0; }
-.story.is-pinned .scene {
-  position: absolute; inset: 0; min-height: 0;
-  clip-path: circle(var(--flood) at var(--ox) var(--oy));
-}
-.story.is-pinned .scene__pouch { display: none; }
-.story.is-pinned .turn {
-  display: block; position: absolute; z-index: 5; left: 58%; top: 52%;
-  height: min(74vh, 60vw); aspect-ratio: 3 / 4;
-  transform: translate(-50%, calc(-50% + var(--lift, 0) * 1vh)) scale(var(--scale, 1));
-  opacity: var(--o, 1);
-}
-.turn__canvas { position: relative; z-index: 1; width: 100%; height: 100%; display: block; }
-.turn__shadow {
-  position: absolute; z-index: 0; left: 50%; bottom: 5%; width: 52%; height: 6%;
-  transform: translateX(-50%) scaleX(var(--sw, 1));
-  background: radial-gradient(closest-side, rgb(var(--shade) / .5), rgb(var(--shade) / .16) 60%, transparent);
-  filter: blur(2px);
-}
-.story.is-pinned .switch {
-  position: absolute; top: auto; bottom: 4.2vh; left: 50%; margin: 0;
-  transform: translateX(-50%);
-}
-
-/* ---------- CLOSE ---------- */
+/* ---------- CLOSE: last page ---------- */
 .close {
   position: relative; padding: clamp(96px, 16vh, 180px) var(--pad) clamp(72px, 11vh, 120px);
   text-align: center; overflow: hidden;
 }
 .close__title {
-  margin: 0; font: 800 clamp(3.2rem, 8.4vw, 8.75rem)/.92 var(--serif); letter-spacing: -.025em;
+  margin: 0; overflow: hidden; padding-bottom: .1em;
+  font: 800 clamp(3.2rem, 8.4vw, 8.75rem)/.92 var(--serif); letter-spacing: -.025em;
   text-wrap: balance;
 }
+.close__title span { display: block; }
 .close__stage { position: relative; width: min(1060px, 94vw); margin: clamp(8px, 2vh, 28px) auto 0; }
 .close__lineup { position: relative; z-index: 1; width: 100%; height: auto; }
+/* one soft shadow under the row + a tight core under each pack base (bases at 94-95 % of the render) */
 .close__contact {
-  position: absolute; z-index: 0; left: 6%; right: 6%; bottom: 3.5%; height: 9%;
-  background: radial-gradient(closest-side, rgb(var(--shade) / .42), rgb(var(--shade) / .12) 60%, transparent);
-  filter: blur(4px);
+  position: absolute; z-index: 0; left: 3%; right: 3%; bottom: 2.2%; height: 7%;
+  background:
+    radial-gradient(closest-side at 15.8% 50%, rgb(var(--shade) / .62), transparent) 0 0 / 100% 100% no-repeat,
+    radial-gradient(closest-side at 38.5% 50%, rgb(var(--shade) / .62), transparent) 0 0 / 100% 100% no-repeat,
+    radial-gradient(closest-side at 61.5% 50%, rgb(var(--shade) / .62), transparent) 0 0 / 100% 100% no-repeat,
+    radial-gradient(closest-side at 84.2% 50%, rgb(var(--shade) / .62), transparent) 0 0 / 100% 100% no-repeat,
+    radial-gradient(closest-side, rgb(var(--shade) / .22), transparent);
+  filter: blur(2.5px);
 }
+.close__shadowpass { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: auto; pointer-events: none; }
+.close__stage.has-shadow .close__contact { display: none; }
 .close__buy { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: clamp(20px, 4vh, 44px); }
 
 /* ---------- FOOTER ---------- */
@@ -284,38 +310,111 @@ img { display: block; max-width: 100%; }
 .foot p { margin: 0; }
 .foot__copy { opacity: .82; }
 
+/* =====================================================================
+   PINNED BOOK (html.pin): one stage, layers driven by js/main.js
+   ===================================================================== */
+.pin .book__stage { height: 100vh; height: 100lvh; overflow: hidden; }
+.pin .flood { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.pin .book__grain { display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.pin .hero { position: absolute; inset: 0; height: auto; min-height: 0; overflow: visible; isolation: auto; }
+/* no stacking contexts inside the title page, so its chips can lie in front of the canvas pack */
+.pin .hero::before { z-index: 1; opacity: var(--spot, 1); }
+.pin .hero__stage { z-index: auto; }
+.pin .hero__castwrap, .pin .hero__contact { z-index: 2; }
+.pin .hero__title { z-index: 3; }
+.pin .hero__pouch { z-index: 4; }
+.pin .hero__chips { z-index: 6; }
+.pin .hero__copy, .pin .hero__claims { z-index: 6; }
+@media (min-width: 761px) {
+  .pin .hero__stage { translate: none; left: calc(50% - min(70vh, 60vw) * .375); }
+}
+.pin .story { position: absolute; inset: 0; }
+.pin .scene { position: absolute; inset: 0; min-height: 0; overflow: visible; background: none; opacity: 0; }
+.pin .scene.is-far { translate: 400vw 0; }      /* keeps lazy media of far pages from loading early */
+.pin .scene__pouch { opacity: 0; filter: none; pointer-events: none; }
+.pin .scene__name span { translate: 0 calc(var(--tn, 1) * 112%); opacity: var(--tno, 0); }
+.pin .scene__line span { translate: 0 calc(var(--tl, 1) * 135%); opacity: var(--tlo, 0); }
+.pin .scene__page {
+  translate: calc(var(--side) * var(--pe, 1) * 72vw) calc(var(--pe, 1) * -8vh);
+  rotate: calc(var(--prot) + var(--side) * var(--pe, 1) * 16deg);
+}
+.pin .scene--r { --side: 1; }
+.pin .scene--l { --side: -1; }
+.pin .scene__pile { translate: 0 calc(var(--pp, 1) * 46vh); }
+.pin .turn {
+  display: block; position: absolute; z-index: 5; left: 0; top: 0;
+  width: var(--tw, 300px); height: var(--th, 400px);
+  transform-origin: 0 0; opacity: 0; pointer-events: none;
+}
+.turn__canvas { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
+.turn__shadow { scale: var(--sw, 1) 1; }
+.pin .switch {
+  position: absolute; top: auto; bottom: 3.2vh; bottom: calc(100lvh - 100svh + 3.2vh); left: 50%; margin: 0;
+  translate: -50% 0; opacity: 0; pointer-events: none;
+  transition: opacity .35s ease;
+}
+.pin .switch.is-on, .pin .switch:focus-within { opacity: 1; pointer-events: auto; }
+.pin .close {
+  position: absolute; inset: 0; z-index: 4; padding: 0 var(--pad);
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  overflow: visible; pointer-events: none;
+}
+.pin .close.is-far { translate: 400vw 0; }
+.pin .close__title span { translate: 0 calc(var(--ct, 1) * 112%); }
+.pin .close__stage {
+  width: min(70vw, 122vh); margin-top: 1vh;
+  /* the row is uncovered behind the landing pack, left to right */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--cr, 1.3) * 100% - 9%), transparent calc(var(--cr, 1.3) * 100%));
+  mask-image: linear-gradient(90deg, #000 calc(var(--cr, 1.3) * 100% - 9%), transparent calc(var(--cr, 1.3) * 100%));
+}
+.pin .close__lineup, .pin .close__contact, .pin .close__shadowpass { opacity: var(--cl, 0); }
+.pin .close__lineup { translate: 0 calc((1 - var(--cl, 0)) * 3vh); }
+.pin .close__buy { opacity: var(--cb, 0); translate: 0 calc((1 - var(--cb, 0)) * 3vh); }
+.pin .close.is-live .close__buy { pointer-events: auto; }
+.pin .close__buy:focus-within { pointer-events: auto; opacity: 1; translate: none; }
+.pin .close__buy { margin-top: 4.4vh; }
+
 /* ---------- MOBILE ---------- */
 @media (max-width: 760px) {
   body { font-size: 1rem; }
-  .sun__leaves { background-image: url("../a/leaf_m.webp"); background-position: 30% 0; }
   .top { padding: 14px 18px; }
   .top__logo img { height: 44px; }
   .top__buy { right: 16px; top: 16px; }
 
-  .hero { height: auto; min-height: 100svh; display: flex; flex-direction: column; align-items: center; padding: 84px 20px 28px; }
-  .hero__title { position: relative; top: auto; font-size: min(21.5vw, 11vh); line-height: .86; }
+  .hero { height: auto; min-height: 100svh; display: flex; flex-direction: column; align-items: center; padding: 78px 20px 24px; }
+  .hero::before { background: radial-gradient(70% 36% at 50% 46%, rgb(255 228 160 / .5), transparent 72%); }
+  .hero__title { position: relative; top: auto; font-size: min(20vw, 9.6svh); line-height: .86; }
   .hero__w1, .hero__w2 { display: block; }
-  .hero__stage { position: relative; left: auto; bottom: auto; transform: none; height: min(46svh, 104vw); margin-top: -1.5svh; }
-  .hero__copy { position: relative; left: auto; bottom: auto; width: 100%; max-width: 360px; text-align: center; margin-top: 4px; }
-  .hero__lead { font-size: 1.0625rem; margin-bottom: 16px; }
-  .hero__actions .btn { width: 100%; }
+  .hero__stage { position: relative; left: auto; bottom: auto; translate: none; height: min(41svh, 92vw); margin-top: -.6svh; }
+  .hero__copy { position: relative; left: auto; bottom: auto; width: 100%; max-width: 360px; text-align: center; margin-top: 6px; }
+  .hero__lead { font-size: 1.0625rem; margin-bottom: 14px; }
+  .hero__cta { width: 100%; }
   .hero__claims {
     position: relative; right: auto; bottom: auto; width: 100%; max-width: 360px;
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 18px;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; margin-top: 14px;
     font-size: .8125rem;
   }
   .hero__claims li, .hero__claims li:last-child { border: 0; padding: 4px 0; gap: 6px; }
   .hero__claims .ico { width: 15px; height: 15px; }
 
-  .scene { --ox: 50%; --oy: 60%; min-height: 100svh; }
-  .scene__text { left: 20px; right: 20px; top: 84px; width: auto; }
-  .scene__name { font-size: min(19.5vw, 10.5vh); }
-  .scene__line { font-size: 1.5rem; max-width: 13ch; margin-top: 10px; }
-  .scene__page { right: 14px; top: auto; bottom: 21svh; width: 33vw; }
-  .scene__pouch { height: min(50svh, 100vw); }
-  .story.is-pinned .turn { left: 50%; top: 60%; height: min(50svh, 100vw); }
-  .switch { left: 0; right: 0; gap: 0; padding: 5px; margin: 12px 12px -62px; align-self: stretch; justify-content: space-between; }
-  .story.is-pinned .switch { left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); transform: none; }
+  .scene { min-height: 100svh; }
+  .scene__text { left: 20px; right: 20px; top: 82px; width: auto; }
+  .scene--l .scene__text { left: 20px; right: 20px; }
+  .scene__name { font-size: min(19vw, 10svh); }
+  .scene__line { font-size: 1.375rem; max-width: 13ch; margin-top: 8px; }
+  .scene--melon .scene__page      { --pw: 54vw; right: -9vw; top: 31svh; }
+  .scene--watermelon .scene__page { --pw: 52vw; left: -9vw; top: 30svh; }
+  .scene--apricot .scene__page    { --pw: 70vw; right: -12vw; bottom: auto; top: 33svh; }
+  .scene--plum .scene__page       { --pw: 54vw; left: -10vw; top: 28svh; }
+  .scene__pouch { height: min(46svh, 92vw); bottom: 92px; }
+  .scene--melon, .scene--apricot { --px: 44vw; }
+  .scene--watermelon, .scene--plum { --px: 56vw; }
+  .scene__pile { width: 44vw; bottom: 74px; }
+  .scene__chips { z-index: 1; }
+  .scene--r .scene__pile { left: -4vw; }
+  .scene--l .scene__pile { right: -4vw; }
+
+  .switch { gap: 0; padding: 5px; margin: -66px 12px 12px; width: auto; justify-content: space-between; }
   .switch__btn { flex: 1; justify-content: center; padding: 0 4px; gap: 6px; font-size: .875rem; }
   .switch__btn::before { width: 8px; height: 8px; }
 
@@ -325,6 +424,15 @@ img { display: block; max-width: 100%; }
   .close__buy { flex-direction: column; align-items: stretch; max-width: 360px; margin-inline: auto; }
   .foot { flex-direction: column; align-items: flex-start; gap: 10px; padding: 32px 20px 36px; }
   .foot__logo { width: 120px; margin-bottom: 6px; }
+
+  /* pinned book on phones: the stage is the large viewport, everything sits on the small-viewport line */
+  .pin .hero { justify-content: flex-start; padding-bottom: 0; height: 100svh; }
+  .pin .scene__pouch { bottom: calc(100lvh - 100svh + 92px); }
+  .pin .scene__pile { bottom: calc(100lvh - 100svh + 70px); }
+  .pin .switch { left: 12px; right: 12px; width: auto; translate: none; bottom: calc(100lvh - 100svh + 14px + env(safe-area-inset-bottom, 0px)); }
+  .pin .close { padding: 0 20px calc(100lvh - 100svh); }
+  .pin .close__stage { width: 100%; margin-top: 1svh; }
+  .pin .close__buy { margin-top: 3svh; width: 100%; }
 }
 
 @media (max-width: 760px) and (max-height: 700px) {
@@ -333,6 +441,6 @@ img { display: block; max-width: 100%; }
 
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .sun__leaves, .chip__float { animation: none; }
+  .sun__leaves, .sun__glow, .chip--air { animation: none; }
   .btn .ico, .switch__btn::before { transition: none; }
 }
