@@ -20,72 +20,106 @@
 </head>
 <body>
 <a class="skip" href="#buy">К покупке</a>
+<i class="wipe" id="wipe" aria-hidden="true"></i>
+
+<!-- shared paint: the porous inside of a bitten letter -->
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="pore" patternUnits="userSpaceOnUse" width="72" height="72">
+      <rect class="pore-bg" width="72" height="72"/>
+      <circle class="pore-d" cx="59" cy="61" r="5"/><circle class="pore-d" cx="67" cy="26" r="4"/><circle class="pore-d" cx="67" cy="62" r="7"/><circle class="pore-d" cx="25" cy="14" r="5"/><circle class="pore-d" cx="40" cy="20" r="3"/><circle class="pore-d" cx="70" cy="7" r="6"/><circle class="pore-d" cx="52" cy="59" r="7"/><circle class="pore-d" cx="22" cy="3" r="6"/>
+      <circle class="pore-d" cx="10" cy="9" r="3"/><circle class="pore-d" cx="26" cy="32" r="6"/><circle class="pore-d" cx="5" cy="61" r="4"/><circle class="pore-d" cx="58" cy="27" r="6"/><circle class="pore-d" cx="31" cy="39" r="5"/><circle class="pore-d" cx="2" cy="12" r="5"/><circle class="pore-d" cx="37" cy="54" r="6"/><circle class="pore-d" cx="12" cy="34" r="4"/>
+      <circle class="pore-l" cx="31" cy="67" r="4"/><circle class="pore-l" cx="5" cy="10" r="5"/><circle class="pore-l" cx="15" cy="53" r="3"/><circle class="pore-l" cx="39" cy="51" r="3"/><circle class="pore-l" cx="4" cy="2" r="3"/><circle class="pore-l" cx="28" cy="8" r="4"/>
+    </pattern>
+  </defs>
+</svg>
 
 <header class="top">
   <a class="logo" href="#top" aria-label="Fruit Delice, наверх">
     <img src="a/logo_sticker.webp" width="360" height="233" alt="Fruit Delice">
   </a>
-  <div class="top-act">
-    <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Звук хруста">
+  <div class="top-act" id="topAct">
+    <button class="pill sound" id="sound" type="button" aria-pressed="false" aria-label="Звук хруста">
       <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M4 9.5h3.2L12 5.2v13.6l-4.8-4.3H4z"/><path class="w" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.2 6a8.4 8.4 0 0 1 0 12"/></svg>
       <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M4 9.5h3.2L12 5.2v13.6l-4.8-4.3H4z"/><path class="w" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
       <span class="sound-l">Звук</span>
     </button>
-    <a class="btn btn-paper" href="#buy">Где купить</a>
+    <a class="pill pill-buy" href="#buy">Где купить</a>
   </div>
 </header>
 
 <main>
 <section class="hero" id="top">
-  <div class="hero-bg" aria-hidden="true"><i class="wipe" id="wipe"></i></div>
+  <h1 class="sr-only">Чипсы без чипсов</h1>
 
-  <h1 class="hl hl-a">
-    <span class="sr-only">Чипсы без чипсов</span>
-    <svg class="hl-line" data-line="0" viewBox="-20 -810 4820 840" aria-hidden="true" focusable="false">
-      <defs>
-        <mask id="hlm0" maskUnits="userSpaceOnUse" x="-600" y="-1500" width="6000" height="2200"><rect x="-600" y="-1500" width="6000" height="2200" fill="#fff"/><g class="bh"></g></mask>
-        <mask id="hlr0" maskUnits="userSpaceOnUse" x="-600" y="-1500" width="6000" height="2200"><rect x="-600" y="-1500" width="6000" height="2200" fill="#fff"/><g class="br"></g></mask>
-      </defs>
-      <text class="t-rim" x="0" y="0" mask="url(#hlm0)">ЧИПСЫ</text>
-      <text class="t-ink" x="0" y="0" mask="url(#hlr0)">ЧИПСЫ</text>
+  <!-- desktop: two full-bleed lines -->
+  <div class="hl hl-a bp-d" aria-hidden="true">
+    <svg class="hl-line" viewBox="-20 -810 4820 840" focusable="false">
+      <defs><text id="wa" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">ЧИПСЫ</text></defs>
+      <use href="#wa" class="l-deep"/><use href="#wa" class="l-rim"/><use href="#wa" class="l-ink"/>
     </svg>
-  </h1>
-
-  <div class="mid">
-    <span class="tape" aria-hidden="true"><span>без</span></span>
-    <div class="pitch">
-      <p class="line" id="fLine">Янтарный хруст, сладкий как июль</p>
-      <p class="prod">Фруктовые снеки <span id="fFrom">из дыни</span>, 50&nbsp;г</p>
-      <a class="btn btn-ink btn-lg" href="#buy">Попробовать хруст</a>
-    </div>
-    <figure class="pouch" id="pouch">
-      <img id="pouchImg" src="a/stk/melon_tilt_l.webp" srcset="a/stk/melon_tilt_m.webp 555w, a/stk/melon_tilt_l.webp 856w" sizes="(max-width: 699.98px) 64vw, 30vw" width="856" height="1080" alt="Пачка Fruit Delice «Фруктовые снеки из дыни», 50 г" fetchpriority="high">
-    </figure>
-    <div class="flavors" role="group" aria-label="Выбрать вкус">
-      <button type="button" class="fl" data-flavor="melon" aria-pressed="true"><img src="a/stk/melon_front_s.webp" width="98" height="168" alt=""><span>Дыня</span></button>
-      <button type="button" class="fl" data-flavor="watermelon" aria-pressed="false"><img src="a/stk/watermelon_front_s.webp" width="98" height="168" alt=""><span>Арбуз</span></button>
-      <button type="button" class="fl" data-flavor="apricot" aria-pressed="false"><img src="a/stk/apricot_front_s.webp" width="98" height="168" alt=""><span>Абрикос</span></button>
-      <button type="button" class="fl" data-flavor="plum" aria-pressed="false"><img src="a/stk/plum_front_s.webp" width="98" height="168" alt=""><span>Слива</span></button>
-    </div>
+  </div>
+  <div class="hl hl-b bp-d" aria-hidden="true">
+    <svg class="hl-line" viewBox="-20 -780 5540 810" focusable="false">
+      <defs><text id="wb" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">ЧИПСОВ</text></defs>
+      <use href="#wb" class="l-deep"/><use href="#wb" class="l-rim"/><use href="#wb" class="l-ink"/>
+    </svg>
+  </div>
+  <!-- mobile: ЧИП / СЫ / без / ЧИП / СОВ, thumb-sized letters -->
+  <div class="hl hl-m hl-m1 bp-m" aria-hidden="true">
+    <svg class="hl-line" viewBox="-20 -770 2700 800" focusable="false">
+      <defs><text id="wm1" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">ЧИП</text></defs>
+      <use href="#wm1" class="l-deep"/><use href="#wm1" class="l-rim"/><use href="#wm1" class="l-ink"/>
+    </svg>
+  </div>
+  <div class="hl hl-m hl-m2 bp-m" aria-hidden="true">
+    <svg class="hl-line" viewBox="-20 -770 2090 800" focusable="false">
+      <defs><text id="wm2" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">СЫ</text></defs>
+      <use href="#wm2" class="l-deep"/><use href="#wm2" class="l-rim"/><use href="#wm2" class="l-ink"/>
+    </svg>
+  </div>
+  <div class="hl hl-m hl-m3 bp-m" aria-hidden="true">
+    <svg class="hl-line" viewBox="-20 -770 2700 800" focusable="false">
+      <defs><text id="wm3" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">ЧИП</text></defs>
+      <use href="#wm3" class="l-deep"/><use href="#wm3" class="l-rim"/><use href="#wm3" class="l-ink"/>
+    </svg>
+  </div>
+  <div class="hl hl-m hl-m4 bp-m" aria-hidden="true">
+    <svg class="hl-line" viewBox="-20 -770 2810 800" focusable="false">
+      <defs><text id="wm4" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">СОВ</text></defs>
+      <use href="#wm4" class="l-deep"/><use href="#wm4" class="l-rim"/><use href="#wm4" class="l-ink"/>
+    </svg>
   </div>
 
-  <div class="hl hl-b" aria-hidden="true">
-    <svg class="hl-line" data-line="1" viewBox="-20 -780 5540 810" focusable="false">
-      <defs>
-        <mask id="hlm1" maskUnits="userSpaceOnUse" x="-600" y="-1500" width="6800" height="2200"><rect x="-600" y="-1500" width="6800" height="2200" fill="#fff"/><g class="bh"></g></mask>
-        <mask id="hlr1" maskUnits="userSpaceOnUse" x="-600" y="-1500" width="6800" height="2200"><rect x="-600" y="-1500" width="6800" height="2200" fill="#fff"/><g class="br"></g></mask>
-      </defs>
-      <text class="t-rim" x="0" y="0" mask="url(#hlm1)">ЧИПСОВ</text>
-      <text class="t-ink" x="0" y="0" mask="url(#hlr1)">ЧИПСОВ</text>
-    </svg>
+  <span class="tape tape-bez" aria-hidden="true"><span>без</span></span>
+
+  <figure class="pouch" id="pouch">
+    <img id="pouchImg" src="a/stk/melon_tilt_l.webp" srcset="a/stk/melon_tilt_m.webp 555w, a/stk/melon_tilt_l.webp 856w" sizes="(max-width: 699.98px) 64vw, 34vw" width="856" height="1080" alt="Пачка Fruit Delice «Фруктовые снеки из дыни», 50 г" fetchpriority="high">
+  </figure>
+  <img class="chip-stk cs-1" data-chip="0" src="a/chip/melon_1.webp" width="420" height="226" alt="" aria-hidden="true">
+  <img class="chip-stk cs-2" data-chip="1" src="a/chip/melon_2.webp" width="404" height="385" alt="" aria-hidden="true">
+
+  <button class="bite-btn" id="biteBtn" type="button" aria-label="Откусить кусок заголовка">
+    <i class="bite-ic" aria-hidden="true"></i>
+    <span class="bite-l">Откуси</span>
+  </button>
+
+  <span class="ground-m bp-m" id="groundM" aria-hidden="true"><span class="rb-track"><span class="rb-run" data-t="ХРУСТ"></span><span class="rb-run" data-t="ХРУСТ"></span></span></span>
+
+  <div class="pitch">
+    <p class="line" id="fLine">Янтарный хруст, сладкий как июль</p>
+    <p class="prod">Фруктовые снеки <span id="fFrom">из дыни</span>, 50&nbsp;г</p>
+    <a class="btn btn-ink btn-lg cta" href="#buy">Попробовать хруст</a>
+  </div>
+
+  <div class="flavors" role="group" aria-label="Выбрать вкус">
+    <button type="button" class="fl" data-flavor="melon" aria-pressed="true"><span class="fl-disc"><img src="a/stk/melon_front_s.webp" width="131" height="220" alt=""></span><span class="fl-name">Дыня</span></button>
+    <button type="button" class="fl" data-flavor="watermelon" aria-pressed="false"><span class="fl-disc"><img src="a/stk/watermelon_front_s.webp" width="131" height="220" alt=""></span><span class="fl-name">Арбуз</span></button>
+    <button type="button" class="fl" data-flavor="apricot" aria-pressed="false"><span class="fl-disc"><img src="a/stk/apricot_front_s.webp" width="131" height="220" alt=""></span><span class="fl-name">Абрикос</span></button>
+    <button type="button" class="fl" data-flavor="plum" aria-pressed="false"><span class="fl-disc"><img src="a/stk/plum_front_s.webp" width="131" height="220" alt=""></span><span class="fl-name">Слива</span></button>
   </div>
 
   <canvas class="crumbs" id="crumbs" aria-hidden="true"></canvas>
-
-  <button class="bite-btn" id="biteBtn" type="button" aria-label="Откусить кусок заголовка">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><defs><mask id="bm"><rect width="40" height="40" fill="#fff"/><g class="bite-m"><circle cx="35" cy="7" r="10"/><circle cx="25.5" cy="3.6" r="3.6"/><circle cx="29.4" cy="13.4" r="3.6"/><circle cx="36.6" cy="17.2" r="3.6"/></g></mask></defs><circle class="disc" cx="20" cy="20" r="18" mask="url(#bm)"/></svg>
-    <span>Откуси</span>
-  </button>
   <p class="sr-only" id="status" aria-live="polite"></p>
 </section>
 
@@ -96,7 +130,7 @@
 
 <section class="sostav" aria-labelledby="sostavT">
   <h2 class="big" id="sostavT"><span class="w1">Состав:</span> <span class="w2" id="sWord">дыня.</span></h2>
-  <img class="chip-big" id="chipBig" src="a/chip/melon_1.webp" width="440" height="415" alt="Чипс из дыни крупным планом" loading="lazy">
+  <img class="chip-big" id="chipBig" src="a/chip/melon_1_big.webp" width="548" height="295" alt="Чипс из дыни крупным планом" loading="lazy">
   <ul class="claims">
     <li class="cl cl-1">Только фрукт</li>
     <li class="cl cl-2">Без добавления сахара*</li>
@@ -105,15 +139,37 @@
 </section>
 
 <section class="buy" id="buy" aria-labelledby="buyT">
-  <h2 class="big" id="buyT"><span class="w1">Хрустни</span> <span class="w2">лето</span></h2>
-  <div class="lineup" aria-hidden="true">
-    <img src="a/stk/melon_hero34_m.webp" width="343" height="640" alt="" loading="lazy">
-    <img src="a/stk/watermelon_hero34_m.webp" width="343" height="640" alt="" loading="lazy">
-    <img src="a/stk/apricot_hero34_m.webp" width="343" height="640" alt="" loading="lazy">
-    <img src="a/stk/plum_hero34_m.webp" width="343" height="640" alt="" loading="lazy">
+  <h2 class="sr-only" id="buyT">Хрустни лето</h2>
+  <div class="hl hl-c1" aria-hidden="true">
+    <svg class="hl-line" viewBox="-30 -790 6340 900" focusable="false">
+      <defs><text id="wc1" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">ХРУСТНИ</text></defs>
+      <use href="#wc1" class="l-deep"/><use href="#wc1" class="l-rim"/><use href="#wc1" class="l-ink"/>
+    </svg>
   </div>
+  <div class="hl hl-c2" aria-hidden="true">
+    <svg class="hl-line" viewBox="-20 -790 3700 840" focusable="false">
+      <defs><text id="wc2" class="w" x="0" y="0" font-size="1000" font-family="'Dela Gothic One', 'Arial Black', sans-serif">ЛЕТО</text></defs>
+      <use href="#wc2" class="l-deep"/><use href="#wc2" class="l-rim"/><use href="#wc2" class="l-ink"/>
+    </svg>
+  </div>
+  <div class="lineup" aria-hidden="true">
+    <img src="a/stk/melon_hero34_m.webp" width="410" height="820" alt="" loading="lazy">
+    <img src="a/stk/watermelon_hero34_m.webp" width="410" height="820" alt="" loading="lazy">
+    <img src="a/stk/apricot_hero34_m.webp" width="410" height="820" alt="" loading="lazy">
+    <img src="a/stk/plum_hero34_m.webp" width="410" height="820" alt="" loading="lazy">
+  </div>
+  <img class="chip-stk cs-3" src="a/chip/watermelon_1.webp" width="392" height="405" alt="" aria-hidden="true" loading="lazy">
+  <img class="chip-stk cs-4" src="a/chip/plum_1.webp" width="420" height="302" alt="" aria-hidden="true" loading="lazy">
+  <button class="bite-btn bite-btn-c" id="biteBtnC" type="button" aria-label="Откусить кусок заголовка «Хрустни лето»">
+    <i class="bite-ic" aria-hidden="true"></i>
+    <span class="bite-l">Откуси</span>
+  </button>
   <p class="sr-only">Четыре вкуса: дыня, арбуз, абрикос, слива.</p>
-  <div class="buy-links" id="buyLinks"></div>
+  <div class="buy-row">
+    <p class="tally" id="tally" aria-live="polite" hidden></p>
+    <div class="buy-links" id="buyLinks"></div>
+  </div>
+  <canvas class="crumbs" id="crumbsC" aria-hidden="true"></canvas>
 </section>
 </main>
 
@@ -122,5 +178,7 @@
   <p class="legal">*Содержит природные сахара фруктов.</p>
   <p class="copy">© 2026 Fruit Delice. Фруктовые снеки, 50&nbsp;г.</p>
 </footer>
+
+<a class="bar-buy" id="barBuy" href="#buy">Где купить</a>
 </body>
 </html>
