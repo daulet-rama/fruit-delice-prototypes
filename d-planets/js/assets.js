@@ -4,82 +4,106 @@ window.FD_ASSETS = {
   "melon": {
    "src": "a/pouch_melon.webp",
    "srcM": "a/pouch_melon_m.webp",
-   "ratio": 0.5385
+   "ratio": 0.5385,
+   "w": 560,
+   "wM": 334,
+   "src2x": "a/pouch_melon_2x.webp",
+   "w2x": 762
   },
   "watermelon": {
    "src": "a/pouch_watermelon.webp",
    "srcM": "a/pouch_watermelon_m.webp",
-   "ratio": 0.5385
+   "ratio": 0.5385,
+   "w": 560,
+   "wM": 334,
+   "src2x": "a/pouch_watermelon_2x.webp",
+   "w2x": 762
   },
   "apricot": {
    "src": "a/pouch_apricot.webp",
    "srcM": "a/pouch_apricot_m.webp",
-   "ratio": 0.5385
+   "ratio": 0.5385,
+   "w": 560,
+   "wM": 334,
+   "src2x": "a/pouch_apricot_2x.webp",
+   "w2x": 762
   },
   "plum": {
    "src": "a/pouch_plum.webp",
    "srcM": "a/pouch_plum_m.webp",
-   "ratio": 0.5385
+   "ratio": 0.5385,
+   "w": 560,
+   "wM": 334,
+   "src2x": "a/pouch_plum_2x.webp",
+   "w2x": 762
   }
  },
  "chips": {
   "melon": [
    "a/chip_melon_1.webp",
    "a/chip_melon_2.webp",
-   "a/chip_melon_3.webp"
+   "a/chip_melon_3.webp",
+   "a/chip_melon_4.webp",
+   "a/chip_melon_5.webp",
+   "a/chip_melon_6.webp"
   ],
   "watermelon": [
    "a/chip_watermelon_1.webp",
    "a/chip_watermelon_2.webp",
    "a/chip_watermelon_3.webp",
-   "a/chip_watermelon_4.webp"
+   "a/chip_watermelon_4.webp",
+   "a/chip_watermelon_5.webp",
+   "a/chip_watermelon_6.webp"
   ],
   "apricot": [
    "a/chip_apricot_1.webp",
    "a/chip_apricot_2.webp",
    "a/chip_apricot_3.webp",
-   "a/chip_apricot_4.webp"
+   "a/chip_apricot_4.webp",
+   "a/chip_apricot_5.webp",
+   "a/chip_apricot_6.webp"
   ],
   "plum": [
    "a/chip_plum_1.webp",
    "a/chip_plum_2.webp",
    "a/chip_plum_3.webp",
-   "a/chip_plum_4.webp"
+   "a/chip_plum_4.webp",
+   "a/chip_plum_5.webp",
+   "a/chip_plum_6.webp"
   ]
  },
  "planets": {
   "melon": {
    "src": "a/planet_melon.webp",
    "srcM": "a/planet_melon_m.webp",
-   "tile": false,
-   "bump": "a/planet_melon_bump.webp"
+   "tile": true
   },
   "watermelon": {
    "src": "a/planet_watermelon.webp",
    "srcM": "a/planet_watermelon_m.webp",
-   "tile": false
+   "tile": true
   },
   "apricot": {
    "src": "a/planet_apricot.webp",
    "srcM": "a/planet_apricot_m.webp",
-   "tile": false
+   "tile": true
   },
   "plum": {
    "src": "a/planet_plum.webp",
    "srcM": "a/planet_plum_m.webp",
-   "tile": false
+   "tile": true
   }
  },
  "stickers": {
   "melon": {
    "src": "a/sticker_melon.webp",
    "srcM": "a/sticker_melon_m.webp",
-   "ratio": 1.1995
+   "ratio": 1.0212
   },
   "watermelon": {
    "src": "a/sticker_watermelon.webp",
    "srcM": "a/sticker_watermelon_m.webp",
-   "ratio": 1.0528
+   "ratio": 1.1714
   },
   "apricot": {
    "src": "a/sticker_apricot.webp",
@@ -89,25 +113,564 @@ window.FD_ASSETS = {
   "plum": {
    "src": "a/sticker_plum.webp",
    "srcM": "a/sticker_plum_m.webp",
-   "ratio": 1.0872
+   "ratio": 1.0694
   }
  },
- "warnings": [
-  "chips melon: Blender sprites not ready, using generated proto sheet",
-  "chips watermelon: Blender sprites not ready, using generated proto sheet",
-  "chips apricot: Blender sprites not ready, using generated proto sheet",
-  "chips plum: Blender sprites not ready, using generated proto sheet",
-  "planet melon: skin tile not ready, using procedural equirect map",
-  "planet watermelon: skin tile not ready, using procedural equirect map",
-  "planet apricot: skin tile not ready, using procedural equirect map",
-  "planet plum: skin tile not ready, using procedural equirect map",
-  "sticker melon: using generated proto sticker",
-  "sticker watermelon: using generated proto sticker",
-  "sticker plum: using generated proto sticker"
- ],
- "lineup": {
-  "src": "a/lineup.webp",
-  "srcM": "a/lineup_m.webp",
-  "ratio": 2.1809
- }
+ "chipst": {
+  "melon": "a/chipst_melon.webp",
+  "watermelon": "a/chipst_watermelon.webp",
+  "apricot": "a/chipst_apricot.webp",
+  "plum": "a/chipst_plum.webp"
+ },
+ "gpouch": {
+  "melon": {
+   "open": "a/gpouch_melon_open.webp",
+   "closed": "a/gpouch_melon_closed.webp",
+   "ratio": 0.6162,
+   "lip": [
+    [
+     0.0184,
+     0.1098
+    ],
+    [
+     0.0984,
+     0.1124
+    ],
+    [
+     0.127,
+     0.1187
+    ],
+    [
+     0.1557,
+     0.1263
+    ],
+    [
+     0.1844,
+     0.1338
+    ],
+    [
+     0.2131,
+     0.1389
+    ],
+    [
+     0.2418,
+     0.1439
+    ],
+    [
+     0.2705,
+     0.149
+    ],
+    [
+     0.2992,
+     0.1528
+    ],
+    [
+     0.3279,
+     0.1553
+    ],
+    [
+     0.3566,
+     0.1591
+    ],
+    [
+     0.3852,
+     0.1616
+    ],
+    [
+     0.4139,
+     0.1629
+    ],
+    [
+     0.4426,
+     0.1641
+    ],
+    [
+     0.4713,
+     0.1654
+    ],
+    [
+     0.5,
+     0.1654
+    ],
+    [
+     0.5287,
+     0.1654
+    ],
+    [
+     0.5574,
+     0.1641
+    ],
+    [
+     0.5861,
+     0.1629
+    ],
+    [
+     0.6148,
+     0.1604
+    ],
+    [
+     0.6434,
+     0.1591
+    ],
+    [
+     0.6721,
+     0.1553
+    ],
+    [
+     0.7008,
+     0.1515
+    ],
+    [
+     0.7295,
+     0.1477
+    ],
+    [
+     0.7582,
+     0.1439
+    ],
+    [
+     0.7869,
+     0.1389
+    ],
+    [
+     0.8156,
+     0.1326
+    ],
+    [
+     0.8443,
+     0.125
+    ],
+    [
+     0.873,
+     0.1187
+    ],
+    [
+     0.9016,
+     0.1111
+    ],
+    [
+     0.9816,
+     0.1098
+    ]
+   ],
+   "mouth": {
+    "x0": 0.0184,
+    "x1": 0.9816,
+    "top": 0.0657,
+    "bottom": 0.1654
+   }
+  },
+  "watermelon": {
+   "open": "a/gpouch_watermelon_open.webp",
+   "closed": "a/gpouch_watermelon_closed.webp",
+   "ratio": 0.6162,
+   "lip": [
+    [
+     0.0184,
+     0.1098
+    ],
+    [
+     0.0984,
+     0.1124
+    ],
+    [
+     0.127,
+     0.1187
+    ],
+    [
+     0.1557,
+     0.1263
+    ],
+    [
+     0.1844,
+     0.1338
+    ],
+    [
+     0.2131,
+     0.1389
+    ],
+    [
+     0.2418,
+     0.1439
+    ],
+    [
+     0.2705,
+     0.149
+    ],
+    [
+     0.2992,
+     0.1528
+    ],
+    [
+     0.3279,
+     0.1553
+    ],
+    [
+     0.3566,
+     0.1591
+    ],
+    [
+     0.3852,
+     0.1616
+    ],
+    [
+     0.4139,
+     0.1629
+    ],
+    [
+     0.4426,
+     0.1641
+    ],
+    [
+     0.4713,
+     0.1654
+    ],
+    [
+     0.5,
+     0.1654
+    ],
+    [
+     0.5287,
+     0.1654
+    ],
+    [
+     0.5574,
+     0.1641
+    ],
+    [
+     0.5861,
+     0.1629
+    ],
+    [
+     0.6148,
+     0.1604
+    ],
+    [
+     0.6434,
+     0.1591
+    ],
+    [
+     0.6721,
+     0.1553
+    ],
+    [
+     0.7008,
+     0.1515
+    ],
+    [
+     0.7295,
+     0.1477
+    ],
+    [
+     0.7582,
+     0.1439
+    ],
+    [
+     0.7869,
+     0.1389
+    ],
+    [
+     0.8156,
+     0.1326
+    ],
+    [
+     0.8443,
+     0.125
+    ],
+    [
+     0.873,
+     0.1187
+    ],
+    [
+     0.9016,
+     0.1111
+    ],
+    [
+     0.9816,
+     0.1098
+    ]
+   ],
+   "mouth": {
+    "x0": 0.0184,
+    "x1": 0.9816,
+    "top": 0.0657,
+    "bottom": 0.1654
+   }
+  },
+  "apricot": {
+   "open": "a/gpouch_apricot_open.webp",
+   "closed": "a/gpouch_apricot_closed.webp",
+   "ratio": 0.6162,
+   "lip": [
+    [
+     0.0184,
+     0.1098
+    ],
+    [
+     0.0984,
+     0.1124
+    ],
+    [
+     0.127,
+     0.1187
+    ],
+    [
+     0.1557,
+     0.1263
+    ],
+    [
+     0.1844,
+     0.1338
+    ],
+    [
+     0.2131,
+     0.1389
+    ],
+    [
+     0.2418,
+     0.1439
+    ],
+    [
+     0.2705,
+     0.149
+    ],
+    [
+     0.2992,
+     0.1528
+    ],
+    [
+     0.3279,
+     0.1553
+    ],
+    [
+     0.3566,
+     0.1591
+    ],
+    [
+     0.3852,
+     0.1616
+    ],
+    [
+     0.4139,
+     0.1629
+    ],
+    [
+     0.4426,
+     0.1641
+    ],
+    [
+     0.4713,
+     0.1654
+    ],
+    [
+     0.5,
+     0.1654
+    ],
+    [
+     0.5287,
+     0.1654
+    ],
+    [
+     0.5574,
+     0.1641
+    ],
+    [
+     0.5861,
+     0.1629
+    ],
+    [
+     0.6148,
+     0.1604
+    ],
+    [
+     0.6434,
+     0.1591
+    ],
+    [
+     0.6721,
+     0.1553
+    ],
+    [
+     0.7008,
+     0.1515
+    ],
+    [
+     0.7295,
+     0.1477
+    ],
+    [
+     0.7582,
+     0.1439
+    ],
+    [
+     0.7869,
+     0.1389
+    ],
+    [
+     0.8156,
+     0.1326
+    ],
+    [
+     0.8443,
+     0.125
+    ],
+    [
+     0.873,
+     0.1187
+    ],
+    [
+     0.9016,
+     0.1111
+    ],
+    [
+     0.9816,
+     0.1098
+    ]
+   ],
+   "mouth": {
+    "x0": 0.0184,
+    "x1": 0.9816,
+    "top": 0.0657,
+    "bottom": 0.1654
+   }
+  },
+  "plum": {
+   "open": "a/gpouch_plum_open.webp",
+   "closed": "a/gpouch_plum_closed.webp",
+   "ratio": 0.6162,
+   "lip": [
+    [
+     0.0184,
+     0.1098
+    ],
+    [
+     0.0984,
+     0.1124
+    ],
+    [
+     0.127,
+     0.1187
+    ],
+    [
+     0.1557,
+     0.1263
+    ],
+    [
+     0.1844,
+     0.1338
+    ],
+    [
+     0.2131,
+     0.1389
+    ],
+    [
+     0.2418,
+     0.1439
+    ],
+    [
+     0.2705,
+     0.149
+    ],
+    [
+     0.2992,
+     0.1528
+    ],
+    [
+     0.3279,
+     0.1553
+    ],
+    [
+     0.3566,
+     0.1591
+    ],
+    [
+     0.3852,
+     0.1616
+    ],
+    [
+     0.4139,
+     0.1629
+    ],
+    [
+     0.4426,
+     0.1641
+    ],
+    [
+     0.4713,
+     0.1654
+    ],
+    [
+     0.5,
+     0.1654
+    ],
+    [
+     0.5287,
+     0.1654
+    ],
+    [
+     0.5574,
+     0.1641
+    ],
+    [
+     0.5861,
+     0.1629
+    ],
+    [
+     0.6148,
+     0.1604
+    ],
+    [
+     0.6434,
+     0.1591
+    ],
+    [
+     0.6721,
+     0.1553
+    ],
+    [
+     0.7008,
+     0.1515
+    ],
+    [
+     0.7295,
+     0.1477
+    ],
+    [
+     0.7582,
+     0.1439
+    ],
+    [
+     0.7869,
+     0.1389
+    ],
+    [
+     0.8156,
+     0.1326
+    ],
+    [
+     0.8443,
+     0.125
+    ],
+    [
+     0.873,
+     0.1187
+    ],
+    [
+     0.9016,
+     0.1111
+    ],
+    [
+     0.9816,
+     0.1098
+    ]
+   ],
+   "mouth": {
+    "x0": 0.0184,
+    "x1": 0.9816,
+    "top": 0.0657,
+    "bottom": 0.1654
+   }
+  }
+ },
+ "warnings": []
 };
