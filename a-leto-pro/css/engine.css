@@ -126,3 +126,10 @@
 
 /* static plates: the leaf light stays inside the plate, off its cream page margin (the pinned book has .fd-frame for this) */
 .is-static .plate > .fd-light { clip-path: inset(var(--margin, 0px)); }
+
+/* Title page: the pool of sun the pack stands in belongs UNDER the leaf light. As a wash above the leaves (style.css
+   `.title::before`, z-index 20) it airbrushed the last leaves of both twigs away beside the pack. Pinned book: the engine
+   paints the pool on the wall canvas (main.js drawWall > sunPool), so the page's own wash is switched off. Static book: the
+   same wash moves under the page's light layer (z -2 inside the isolated host; the light is z -1), at a fifth of the paper. */
+.is-pinned .title::before { content: none; }
+.is-static .fd-host.title::before { z-index: -2; opacity: .36; }

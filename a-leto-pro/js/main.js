@@ -25,9 +25,9 @@
     light: [
       { id: 'paper',      wall: '#FFF6E0', shade: '#A28C9F', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0, sun: 0.94, sunM: 0.94 },
       { id: 'melon',      wall: '#F2A622', shade: '#A45500', o: 0.80, fleck: '#FFF2C9', fo: 0.80, near: 'near_melon',      pool: 'sun',   ink: '#1E4602', deep: '#A45500', lift: 0.10 },
-      { id: 'watermelon', wall: '#E3342C', shade: '#9E0608', o: 0.82, fleck: '#FFF4E6', fo: 0.70, near: 'near_watermelon', pool: 'shade', ink: '#FFF6E0', deep: '#9E0608', lift: 0.0, far: 0.55 },
+      { id: 'watermelon', wall: '#E3342C', shade: '#9E0608', o: 0.82, fleck: '#FFF4E6', fo: 0.70, foM: 0.82, near: 'near_watermelon', pool: 'shade', ink: '#FFF6E0', deep: '#9E0608', lift: 0.0, far: 0.55 },
       { id: 'apricot',    wall: '#F07423', shade: '#A82E00', o: 0.80, fleck: '#FFD9A0', fo: 0.85, near: 'near_apricot',    pool: 'sun',   ink: '#143404', deep: '#A82E00', lift: 0.22, far: 0.76, pose: [0, 0, 0, 0, 1.16], poseM: [0, 0, 0, 0, 1.08] },
-      { id: 'plum',       wall: '#7B3279', shade: '#45103F', o: 0.84, fleck: '#FFD3B0', fo: 0.62, near: 'near_plum',       pool: 'shade', ink: '#FFF6E0', deep: '#45103F', lift: 0.0, poolA: 0.14, far: 0.08, pose: [3, 0, 0, 0, 1] },
+      { id: 'plum',       wall: '#7B3279', shade: '#45103F', o: 0.84, fleck: '#FFD3B0', fo: 0.62, foM: 0.76, near: 'near_plum',       pool: 'shade', ink: '#FFF6E0', deep: '#45103F', lift: 0.0, poolA: 0.14, far: 0.08, pose: [3, 0, 0, 0, 1] },
       { id: 'paper',      wall: '#FFF6E0', shade: '#A28C9F', o: 0.74, fleck: '#FFFFFF', fo: 0.85, near: 'near_paper',      pool: 'sun',   ink: '#1E4602', deep: '#5E5670', lift: 0.0, sun: 0.94, sunM: 0.94 , pose: [-4, 7, 0, 0, 1.3], poseM: [0, 3, 0, 0, 1.45] }
     ],
     // `pose` / `poseM` (optional, per page; M = phones): [dx %, dy %, flipX, flipY, scale about the sun corner] of the species branch, to keep its shade on the open wall and inside 22-38 %
@@ -286,6 +286,7 @@
   // phones show less wall around the type and the pack: the soft canopy is a little lighter there, so shade stays under 38 %
   const poseOf = p => (PHONE_ASSET() && L[p].poseM) || L[p].pose || null;
   const sunOf = p => { const v = PHONE_ASSET() && L[p].sunM != null ? L[p].sunM : L[p].sun; return v != null ? v : 1; };   // phones: less wall, fuller pools
+  const foOf = p => (PHONE_ASSET() && L[p].foM != null ? L[p].foM : L[p].fo);      // phones: the few flecks left on the dark plates burn brighter
   const farOf = p => (L[p].far != null ? L[p].far : CONFIG.farOpacity) * (PHONE_ASSET() ? 0.85 : 1);
   const makeLight = (host, { withWall = false } = {}) => {
     const box = div('fd-light' + (FALLBACK_LIGHT ? ' fd-light--fallback' : ''));
@@ -392,6 +393,17 @@
 
   // text pool geometry from the layout boxes of a page's type (offsets, so entrance transforms do not move the pool)
   const layoutBox = (el, host) => {
+    if (el.offsetWidth === undefined) {
+      // an SVG element (the stamp) has no offset box: take it from its nearest HTML ancestor's layout box plus its client
+      // rect inside that ancestor (both ride the same entrance transform, so the pool stays where the layout puts it)
+      let par = el.parentElement;
+      while (par && par.offsetWidth === undefined) par = par.parentElement;
+      const a = el.getBoundingClientRect();
+      if (!par || par === host || !host.contains(par)) { const b = host.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height, round: true }; }
+      const pb = layoutBox(par, host), pr = par.getBoundingClientRect();
+      const kx = pr.width > 0 ? pb.w / pr.width : 1, ky = pr.height > 0 ? pb.h / pr.height : 1;
+      return { x: pb.x + (a.left - pr.left) * kx, y: pb.y + (a.top - pr.top) * ky, w: a.width * kx, h: a.height * ky, round: true };
+    }
     let x = 0, y = 0, n = el;
     while (n && n !== host) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
     if (n !== host) { const a = el.getBoundingClientRect(), b = host.getBoundingClientRect(); x = a.left - b.left; y = a.top - b.top; }
@@ -420,6 +432,7 @@
   const lineBoxes = (el, host) => {
     const b = textBox(el, host);
     if (!b) return [];
+    if (b.round) return [b];                               // the stamp: one round pool, the disc plus the feather
     let out = [];
     try {
       const own = el.getBoundingClientRect();
@@ -498,7 +511,7 @@
       if (getComputedStyle(sec).position === 'static') sec.classList.add('fd-host--rel');
       const lt = makeLight(sec);
       lt.species(L[p].near, true, poseOf(p));
-      lt.colors(hex(L[p].shade), L[p].o, hex(L[p].fleck), L[p].fo, farOf(p));
+      lt.colors(hex(L[p].shade), L[p].o, hex(L[p].fleck), foOf(p), farOf(p));
       lt.drift(p * 1.7, p * 500, 0, 0);            // every page gets its own still pose of the same branch
       lights.push({ lt, sec, p });
     });
@@ -597,10 +610,17 @@
     // scroll offset, so no smooth-scroll layer is needed; ?nosnap keeps the old scrubbed book for the judge kit, ?u= freezes it.
     const STEP = !FROZEN && !DEBUG.nosnap;
     let lenis = null, lenisRaf = null, sY = window.scrollY;
-    if (window.Lenis && FINE && !FROZEN && !STEP) {
+    // smooth scrolling exists only for the scrubbed book (?nosnap, a fine pointer). The stepped book never creates it, and the
+    // page does not have to ship it: when it is wanted and missing, it is fetched here.
+    const startLenis = () => {
+      if (lenis || ac.signal.aborted || !window.Lenis) return;
       lenis = new window.Lenis({ lerp: 0.11, smoothWheel: true });
       if (window.gsap) { lenisRaf = t => lenis.raf(t * 1000); window.gsap.ticker.add(lenisRaf); window.gsap.ticker.lagSmoothing(0); }
       if (window.ScrollTrigger) lenis.on('scroll', window.ScrollTrigger.update);
+    };
+    if (FINE && !FROZEN && !STEP) {
+      if (window.Lenis) startLenis();
+      else { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js'; sc.async = true; sc.onload = startLenis; document.head.appendChild(sc); }
     }
     const scrollPos = () => (lenis ? lenis.scroll : sY);      // cached in the scroll handler: the loop never reads layout
     const yOf = u => wrapTop + span * (u / U);
@@ -1075,8 +1095,8 @@
       return { Rmax, R: 14 + (Rmax - 14) * Math.pow(r, F.pow) };
     };
     let lastWall = '';
-    const drawWall = (from, to, r, em, poolMix) => {
-      const key = `${from}|${to}|${r.toFixed(4)}|${em.x | 0}|${em.y | 0}|${fw}|${poolMix.toFixed(3)}`;
+    const drawWall = (from, to, r, em, poolMix, tp = 0) => {
+      const key = `${from}|${to}|${r.toFixed(4)}|${em.x | 0}|${em.y | 0}|${fw}|${poolMix.toFixed(3)}|${tp.toFixed(3)}`;
       if (key === lastWall) return;
       lastWall = key;
       const c = wctx, s = fdpr, m = Math.round(margin * s);
@@ -1087,6 +1107,20 @@
       const px0 = m, py0 = m, pw = fw - 2 * m, ph = fh - 2 * m;
       c.fillStyle = L[done ? to : from].wall;
       c.fillRect(px0, py0, pw, ph);
+      // title page: the pool of sun the pack stands in. It is painted on the paper, UNDER the leaf light (a wash above the
+      // leaves airbrushed their edges away): the leaf shadows stay crisp right up to the pack.
+      const sunPool = a => {
+        const S0 = slots[0];
+        if (!S0 || a <= 0.004) return;
+        const rx = Math.min(S0.w * 0.97, SW * 0.53) * s, ry = S0.h * 0.5 * s;
+        c.save();
+        c.translate((S0.x + S0.w / 2) * s, (S0.y + S0.h * 0.58) * s); c.scale(rx, ry);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(255,226,150,${(0.2 * a).toFixed(3)})`); g.addColorStop(0.5, `rgba(255,226,150,${(0.1 * a).toFixed(3)})`); g.addColorStop(1, 'rgba(255,226,150,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill();
+        c.restore();
+      };
+      if ((done ? to : from) === 0) sunPool(tp);
       if (!done && !idle) {
         const F = FRONT[to];
         const X = em.x * s, Y = em.y * s;
@@ -1142,7 +1176,7 @@
         }
         // the front itself is light, not a shape: while it is young its edge is graded over ~10 % of the page (4 sigma) and
         // only tightens as the page fills; it is never a vector cut and never carries an outline
-        const young = 1 - sstep(0.2, 0.8, r);
+        const young = 1 - sstep(0.2, 0.36, r);              // a glow at 20 %, a settled edge (rim + meniscus) from ~35 % on
         const sigF = Math.max(2.5, Math.min(R / s * 0.3, SW * 0.026) * young);
         soft(sigF * 2.2 * s, 0.5);
         soft(sigF * s, 1);
@@ -1164,17 +1198,18 @@
         rimG.addColorStop(0, rgb(dc, 0.25)); rimG.addColorStop(0.45, rgb(dc, 0.6)); rimG.addColorStop(1, rgb(dc, 1));
         c.strokeStyle = rimG;
         const crisp = 1 - 0.8 * young;                       // rim and meniscus belong to a settled edge: a young, soft front has neither
-        [[46, 0.035], [34, 0.04], [24, 0.045], [15, 0.05], [8, 0.05]].forEach(([w, al]) => { c.globalAlpha = al * settle * crisp; c.lineWidth = (w + sigF * 1.5) * s; c.stroke(path); });
+        [[40, 0.05], [30, 0.06], [21, 0.075], [13, 0.085], [6, 0.08]].forEach(([w, al]) => { c.globalAlpha = al * settle * crisp; c.lineWidth = (w + sigF * 1.5) * s; c.stroke(path); });
         c.restore();
         // a bright meniscus only where the front faces the sun (upper left), fading out round the sides
         const menG = c.createLinearGradient(sx0, sy0, sx1, sy1);
         menG.addColorStop(0, 'rgba(255,246,224,1)'); menG.addColorStop(0.3, 'rgba(255,246,224,.55)'); menG.addColorStop(0.55, 'rgba(255,246,224,0)'); menG.addColorStop(1, 'rgba(255,246,224,0)');
         c.globalCompositeOperation = 'screen';
-        c.globalAlpha = 0.18 * (0.4 + 0.6 * settle) * (1 - young); c.strokeStyle = menG; c.lineWidth = 2.5 * s;
+        c.globalAlpha = 0.4 * (0.4 + 0.6 * settle) * (1 - young); c.strokeStyle = menG; c.lineWidth = 2 * s;
         c.stroke(path);
         c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
         c.restore();
       }
+      if (!done && !idle && to === 0) sunPool(tp * sstep(0.5, 1, r));      // the page turning back into the title: its pool returns with the paper
       // gutter shade on the spine side, cross-fading with the flood
       const gut = (p, a) => {
         if (a <= 0.004) return;
@@ -1230,6 +1265,7 @@
     /* --- time, input, state --- */
     let T = 0, lastNow = 0, uShown = book.u, leanT = 0, lean = 0, gust = 0, nextGust = 9, gustAt = -99;
     let visible = true, running = false, raf = 0, lastU = -1, forceFrames = 4, crunchAt = -9, lastDeg = 0;
+    let driftT = 0, driftAt = 0, dA = [0, 0, 0, 0];
     let intro = null, leanKey = '', leanLim = [-10, 10];  // intro: {t0, k}
     const chips = [];
     const kick = () => { forceFrames = Math.max(forceFrames, 2); if (!running) loop(); };
@@ -1244,7 +1280,7 @@
     const applyLight = (from, to, r, em, instant, u) => {
       const k = sstep(0.05, 0.9, r);
       const a = L[from], b = L[to];
-      light.colors(mix(a.shade, b.shade, k), lerp(a.o, b.o, k), mix(a.fleck, b.fleck, k), lerp(a.fo, b.fo, k), lerp(farOf(from), farOf(to), k));
+      light.colors(mix(a.shade, b.shade, k), lerp(a.o, b.o, k), mix(a.fleck, b.fleck, k), lerp(foOf(from), foOf(to), k), lerp(farOf(from), farOf(to), k));
       const sp = r > 0.02 ? b : a;
       light.species(sp.near, instant || FROZEN, poseOf(L.indexOf(sp)));
       const wa = from >= 1 && from <= 4 ? 1 : 0, wb = to >= 1 && to <= 4 ? 1 : 0;
@@ -1294,7 +1330,13 @@
             // edge-on and the landing frame is not decoded yet: hold the clock here, let the new colour breathe at the opening
             if (!cut.hold0) { cut.hold0 = now; frontStill(clamp(cut.to - 1, 0, N - 1)); }
             k = s - 1e-4; cut.t0 = now - k * cut.ms;
-            wob = 0.05 + 0.035 * Math.sin((now - cut.hold0) / 1000 * Math.PI * 2 / 0.9 - Math.PI / 2);
+            const ht = now - cut.hold0;
+            wob = 0.02 * Math.sin(ht / 1000 * Math.PI * 2 / 0.9) * clamp(ht / 600);
+            // A held cut is never a foil edge alone on the old wall: the new colour goes on arriving (to about half of the
+            // page), and once the page being left has gone (PAGES finishes its exit 700 ms after the tap) the target page
+            // opens and its print slides in to about a third. The pack's turn picks up from there when its frame is in.
+            cut.rh = 0.5 * easeOut3(clamp(ht / 1100));
+            cut.hk = easeInOut(clamp((ht - 340) / 700));
             forceFrames = Math.max(forceFrames, 2);
           }
         }
@@ -1305,7 +1347,9 @@
         const deg = k < s ? lerp(cut.deg, dir * 90, easeIn2(k / s)) : lerp(-dir * 90, holdDeg(cut.to), easeOut3((k - s) / (1 - s)));
         pack = { box, f: k < s ? fa : fb, deg, lift: Math.sin(Math.PI * k) * 14, squash: 0 };
         if (k >= s && !cut.em) { cut.em = emitterOf(box); crunchSwap(); }
-        fl = { from: cut.from, to: cut.to, r: clamp((k - s + 0.05) / (1 - s - 0.02) + wob) };
+        // (flood: its own clock from the swap; after a hold it goes on from where the hold left it)
+        const rb = clamp((k - s + 0.05) / (1 - s - 0.02)), rb0 = 0.05 / (1 - s - 0.02), rh = Math.max(rb0, cut.rh || 0);
+        fl = { from: cut.from, to: cut.to, r: clamp((cut.rh ? rh + (1 - rh) * clamp((rb - rb0) / (1 - rb0)) : rb) + wob) };
         cut.last = pack; cut.pu = null;
         em = cut.em || emitterOf(box);
         // PAGES sees the outgoing page leave, then the target assemble: never an intermediate flavour
@@ -1314,8 +1358,11 @@
         pu = k < s ? lerp(cut.u0, exitU, easeIn2(k / s)) : lerp(entryU, REST[cut.to], easeOut3((k - s) / (1 - s)));
         if (dir > 0 && k >= s) pu = Math.max(pu, entryU + 1e-4);
         if (dir < 0 && k >= s) pu = Math.min(pu, entryU - 1e-4);
+        // held: the target page has opened (see above), `hu` page units in; the landing goes on from there, never back
+        const open = (cut.hk || 0) > 0, hu = (cut.to === 5 ? 0.12 : 0.044) * (cut.hk || 0);
+        if (open) pu = dir > 0 ? Math.max(pu, entryU + 1e-4 + hu) : Math.min(pu, entryU - 1e-4 - hu);
         cut.pu = pu;
-        page = k < s ? cut.from : cut.to;
+        page = k < s && !open ? cut.from : cut.to;
         restK = 0;
         if (k >= 1) { book.cut = null; uShown = book.u = REST[cut.to]; restIdx = cut.to; cut.done(); if (STEP) Promise.resolve().then(arrive); }
       } else {
@@ -1363,12 +1410,24 @@
 
       /* light, wall, shadow */
       const poolMix = applyLight(fl.from, fl.to, fl.r, em, false, pu);
-      drawWall(fl.from, fl.to, fl.r, em, poolMix);
+      drawWall(fl.from, fl.to, fl.r, em, poolMix, 1 - clamp((pu / E0 - 0.5) / 0.7));
       const kk = sstep(0.05, 0.9, fl.r);
       const dusk = PHONE ? 1.08 : 1.4;                                             // Слива is dusk: longer shadows (a phone has no wall beside the pack for them)
       const long = lerp(fl.from === 4 ? dusk : 1, fl.to === 4 ? dusk : 1, kk);
       drawCast(img, deg, pack.lift + introLift, pack.box.h, mix(L[fl.from].deep, L[fl.to].deep, kk), long, sq, cut ? 0 : typeOn(0, u) * clamp(1 - Math.abs(deg - SUN.heroDeg) / 25));
-      light.drift(T, scrollPos(), lean * restK, gust);
+      // the leaf light stands still while a page turns (the big masked layers are not re-composited under the flood and the
+      // whip), and drifts at 30 fps at rest: it moves a fraction of a pixel per frame
+      const nowD = performance.now();
+      if (step || cut) { driftAt = nowD; light.drift(dA[0], dA[1], dA[2], dA[3]); }      // (same pose: only a new branch's own pose is applied)
+      else if (FROZEN || nowD - driftAt >= 30) {
+        const dtD = driftAt ? Math.min(0.1, (nowD - driftAt) / 1000) : 0;
+        driftT += dtD;
+        // stepped book: the scroll offset jumps from page to page and a gust may have ended under the turn; the light
+        // glides to its new pose over about a second instead of jumping there at rest
+        const ease = STEP && driftAt ? 1 - Math.exp(-dtD / 0.45) : 1;
+        driftAt = nowD; dA = [FROZEN ? T : driftT, dA[1] + (scrollPos() - dA[1]) * ease, dA[2] + (lean * restK - dA[2]) * (STEP && dtD ? Math.min(1, ease * 4) : 1), dA[3] + (gust - dA[3]) * (STEP && dtD ? Math.min(1, ease * 4) : 1)];
+        light.drift(dA[0], dA[1], dA[2], dA[3]);
+      }
       // on the last page PAGES' own cell shadow takes over as the pack lands (its --f-land runs tf 0.50-0.60)
       const ck = cut ? clamp((performance.now() - cut.t0) / cut.ms) : 0;
       const tfc = cut ? (cut.to === 5 ? 0.5 + 0.1 * sstep(0.8, 1, ck) : cut.from === 5 ? 0.6 - 0.1 * sstep(0, 0.2, ck) : 0) : u - E[4];
@@ -1381,6 +1440,15 @@
 
       setPage(page);
       if (pu !== lastU || cut) { lastU = pu; emit(pu, page); }
+      // a jump answers the tap everywhere at once: the buy pill, the status line and the browser colour name the target page
+      // from the cut's first frame (PAGES listens to fd:page; the page itself opens at the swap, as before)
+      if (cut && !cut.told) {
+        cut.told = true;
+        if (cut.to !== page) {
+          const tm = themeMeta(); if (tm) tm.setAttribute('content', L[cut.to].wall);
+          document.dispatchEvent(new CustomEvent('fd:page', { detail: { page: cut.to, flavor: flavorOf(cut.to), early: true } }));
+        }
+      }
     };
 
     /* --- thrown chips (crunch): gravity, spin, bounce on the base line, contact shadow along SUN, fade after 2.5 s --- */
@@ -1529,10 +1597,12 @@
       if (y < wrapTop - 1) return;
       const want = yOf(REST[restIdx]);
       if (Math.abs(y - want) <= 1) { fromBelow = false; return; }
-      const mine = fromBelow || performance.now() - inputAt < 2500;
+      const u = uOfScroll(), i = REST.reduce((b, r, k) => (Math.abs(r - u) < Math.abs(REST[b] - u) ? k : b), 0);
+      // the reader's own wheel or finger (momentum arriving from the pages below included) parks on the open page; a scroll
+      // nobody gestured (a dragged scrollbar, find-in-page, a script) opens the page it landed on, from below as well
+      const mine = performance.now() - inputAt < 2500 || (fromBelow && i >= 4);
       fromBelow = false;
       if (mine) { setScroll(want); return; }
-      const u = uOfScroll(), i = REST.reduce((b, r, k) => (Math.abs(r - u) < Math.abs(REST[b] - u) ? k : b), 0);
       if (i !== restIdx) impl.jumpTo(i); else setScroll(want);
     };
     const onScroll = () => {
@@ -1546,17 +1616,24 @@
     on(window, 'scroll', onScroll, { passive: true });
     if (STEP) {
       const overlay = e => !!(e.target && e.target.closest && e.target.closest('[popover], dialog'));
-      /* wheel and trackpad: a stream of wheel events is one gesture until it has been quiet for 170 ms; it turns one page.
-         The inertia tail of a gesture can therefore never turn a second one. */
-      let wheelAt = -1e9, wAcc = 0, wUsed = false, wNative = false;
+      /* wheel and trackpad: one physical gesture = one stream of wheel events = one page. A stream does not end at the first
+         quiet moment: the inertia tail of a trackpad can run for 2-3 s with gaps well over 170 ms on a busy machine. A NEW
+         gesture is (a) the first event after 170 ms of quiet whose |delta| RISES sharply against the decaying stream, or
+         (b) a wheel notch: after 220 ms of quiet, a full-size delta that has not decayed, or (c) anything after 700 ms of
+         quiet. Everything else belongs to the gesture that is running, and that one has already turned its page. */
+      let wheelAt = -1e9, wAcc = 0, wUsed = false, wNative = false, wPrev = 0;
       on(window, 'wheel', e => {
         if (e.ctrlKey || overlay(e)) return;
-        const now = performance.now(), fresh = now - wheelAt > 170;
-        wheelAt = now;
+        const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
+        const now = performance.now(), gap = now - wheelAt, ad = Math.abs(dy), flip = wPrev > 0 && dy * wAcc < 0 && ad >= 4;
+        const fresh = gap > 700
+          || (gap > 170 && (ad > wPrev * 1.6 + 3 || flip))
+          || (gap > 220 && ad >= 40 && ad >= wPrev * 0.98);
+        wheelAt = now; wPrev = ad;
+        if (ad > 0) inputAt = now;
         if (fresh) { wAcc = 0; wUsed = false; wNative = false; if (!locked()) syncScroll(); }
         if (!inBook()) { wUsed = true; return; }                       // the pages below scroll natively; a stream that began there turns no page
         if (wNative) return;
-        const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
         if (restIdx === 5 && dy > 0 && !locked() && !wUsed) { wNative = true; return; }   // the last page hands over to native scrolling
         if (e.cancelable) e.preventDefault();
         if (wUsed || Math.abs(e.deltaX) > Math.abs(dy)) return;
@@ -1588,6 +1665,7 @@
       }, { passive: false });
       const touchEnd = e => {
         touching = e.touches ? e.touches.length > 0 : false;
+        inputAt = performance.now();
         if (ts && !ts.native && !ts.used && e.type === 'touchend' && e.changedTouches && e.changedTouches[0]) {
           const t = e.changedTouches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y;
           if (performance.now() - ts.t0 < 300 && Math.abs(dy) >= 12 && Math.abs(dy) > Math.abs(dx) * 1.2) stepBy(dy < 0 ? 1 : -1);   // a flick
@@ -1698,7 +1776,8 @@
       anim(words[1], [{ transform: 'translateY(0.9em) rotate(2deg)', clipPath: 'inset(0 0 100% 0)' }, { transform: 'none', clipPath: 'inset(-20% -20% -20% -20%)' }], { duration: 760, delay: 120 });
       $$('.title__spill .chip, .hero__chips .chip', title).forEach((c, i) =>
         anim(c, [{ transform: 'translateY(-5vh) rotate(-8deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 420 + i * 60 }));
-      $$('.title__copy, .title__claims, .hero__copy, .hero__claims', title).forEach((c, i) =>
+      // after the loader the offer (lead, CTA, claims) is already standing under the dissolving cover: no second fade
+      if (!(window.FDLoader && window.FDLoader.shown)) $$('.title__copy, .title__claims, .hero__copy, .hero__claims', title).forEach((c, i) =>
         anim(c, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 40 + i * 40, easing: 'ease-out' }));
     };
 

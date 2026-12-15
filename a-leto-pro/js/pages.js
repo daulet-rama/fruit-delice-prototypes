@@ -133,7 +133,7 @@
         openSheet(flavorOf(), btn);
       });
     };
-    if (el.pill) wire(el.pill, () => flavorNow);
+    if (el.pill) wire(el.pill, () => (pillFlavor !== undefined ? pillFlavor : flavorNow));
     el.cells.forEach(c => wire(c, () => c.dataset.buy));
     el.sheet.addEventListener('toggle', e => { if (e.newState === 'closed') sheetClosed(); });
     const x = $('.sheet__close', el.sheet);
@@ -149,15 +149,20 @@
      ===================================================================== */
   const HASH = CFG.hashes || {};
   const idOf = p => (p >= 1 && p <= 4 ? FLAVORS[p - 1] : p === 5 ? 'buy' : '');
-  let announced = false;
+  let announced = false, pillFlavor;
+  const showPill = flavor => {
+    if (flavor === pillFlavor) return;
+    pillFlavor = flavor;
+    const labels = COPY.pill || {};
+    if (el.pillLabel) el.pillLabel.textContent = labels[flavor] || labels.default || 'Где купить';
+    if (sheetOpen() && opener === el.pill) fillSheet(flavor);
+  };
   const setPage = (page, quiet) => {
     if (page === pageNow) return;
     const first = pageNow < 0;
     pageNow = page;
     flavorNow = page >= 1 && page <= 4 ? FLAVORS[page - 1] : null;
-    const labels = COPY.pill || {};
-    if (el.pillLabel) el.pillLabel.textContent = labels[flavorNow] || labels.default || 'Где купить';
-    if (sheetOpen() && opener === el.pill) fillSheet(flavorNow);
+    showPill(flavorNow);
     el.swBtns.forEach((b, i) => { if (i === page - 1) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     if (el.sw) { if (flavorNow) el.sw.dataset.i = String(page - 1); else if (!pinned()) el.sw.removeAttribute('data-i'); }
     // screen readers hear the page that opens (not the title page on load)
@@ -207,14 +212,23 @@
   /* A flavour jump (switch, CTA, deep link) is a time-based cut. If its landing frame is not decoded yet, ENGINE holds the
      pack edge-on and keeps reporting the same u, just short of the swap. The page being left must not freeze half-gone
      there: from 400 ms after the cut began (the pack is edge-on at 380 ms) its exit finishes on its own clock, 300 ms. */
-  let hold = null;
+  let hold = null, jumpTo = -1, jumpAt = 0, goSeq = 0;
+  /* While the pack waits edge-on, the page it is going to is not empty: its print (already decoded, warmTo) slides in from
+     the edge it bleeds off until about a third of it shows, and goes on from there when the frames arrive. In any cut the incoming
+     print travels (at most its whole way in 260 ms), it never appears in place. */
+  const shownK = [1, 1, 1, 1];
+  let lastT = 0;
   const render = (u, st) => {
     if (!pinned()) return;
     lastU = u;
     const { E, D: DD } = K();
     const E0 = E[0];
-    if (st && st.cut) { if (!hold) hold = { t0: performance.now(), from: pageNow }; } else hold = null;
-    const xb = hold ? clamp((performance.now() - hold.t0 - 400) / 300) : 0;
+    const now = performance.now(), dtR = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
+    if (st && st.cut) { if (!hold) { hold = { t0: now, from: pageNow, to: now - jumpAt < 2500 ? jumpTo : -1 }; jumpTo = -1; } } else hold = null;   // to: known for jumps asked through go()
+    const xb = hold ? clamp((now - hold.t0 - 400) / 300) : 0;
+    const still = hold && hold.u === u ? hold.still + dtR : 0;       // how long the cut has stood on one u (a held jump)
+    if (hold) { hold.u = u; hold.still = still; if (still > 0.12 || hold.in) hold.in = Math.min(1, (hold.in || 0) + dtR / 0.55); }
+    const heldIn = hold && hold.in ? 0.62 * easeOut3(hold.in) : 0;   // the incoming print: most of its travel, about a third of it on the page, while the pack waits
 
     /* title page: copy and stamp go first, then the chips, then the two words, as the pack turns edge-on */
     let t0 = u / E0;
@@ -235,12 +249,27 @@
       const p = el.plates[i];
       let t = (u - E[i]) / DD;
       if (xb && hold.from === i + 1 && t > 0.84) t = Math.max(t, 1 + 0.15 * xb);
+      // a forward jump: the print and the heap of the page being left finish sliding off after the swap too (they never vanish in place)
+      if (hold && hold.from === i + 1 && hold.to > hold.from && t > 1.14 && xb < 1) t = 1 + 0.15 * xb;
+      const coming = hold && hold.to === i + 1;
+      // a jump over several pages: the pages in between stay shut (their prints never flash by on the way)
+      if (hold && hold.to >= 0 && !coming && hold.from !== i + 1) t = t < 0.5 ? -2 : 3;
+      if (coming && heldIn && (t < 0 || t > 1.14)) {                // held jump: only the print of the page to come, part of the way in
+        setNear(p); cls(p, 'is-on', true);
+        const s = t < 0 ? '1' : '-1';
+        put(p, '--n', s); put(p, '--no', '0'); put(p, '--l1', s); put(p, '--l2', s); put(p, '--l1o', '0'); put(p, '--l2o', '0');
+        put(p, '--hv', s); put(p, '--hk', '1'); put(p, '--ho', '0'); put(p, '--to', '0');
+        shownK[i] = 1 - heldIn;
+        put(p, '--pv', '1'); put(p, '--pa-k', num(shownK[i])); put(p, '--po', '1');
+        continue;
+      }
       if (t > -1 && (i || warm1 || u > 0.004)) setNear(p);        // from the previous edge-on moment on (the first plate: see near())
       if (t < 0 || t > 1.14) {                                       // off stage: everything at its start or end state
         const s = t < 0 ? '1' : '-1';
         put(p, '--n', s); put(p, '--no', '0'); put(p, '--l1', s); put(p, '--l2', s); put(p, '--l1o', '0'); put(p, '--l2o', '0');
         put(p, '--pv', s); put(p, '--pa-k', '1'); put(p, '--po', '0'); put(p, '--hv', s); put(p, '--hk', '1'); put(p, '--ho', '0'); put(p, '--to', '0');   // off stage and off the page: not painted
         cls(p, 'is-on', false);
+        shownK[i] = 1;
         continue;
       }
       cls(p, 'is-on', true);
@@ -253,7 +282,10 @@
       put(p, '--l2', num(1 - bIn - bOut)); put(p, '--l2o', num(Math.min(bIn, 1 - bOut)));
       const pInR = seg(t, 0.0, 0.28), pOutR = seg(t, 0.90, 1.13);   // the print starts with the flood: no frame shows the pack alone (R5c)
       const pIn = easeOut3(pInR), pOut = easeIn3(pOutR);
-      put(p, '--pa-k', num(1 - pIn + pOut));
+      let paK = 1 - pIn + pOut;
+      if (coming) paK = Math.max(Math.min(paK, 1 - heldIn), shownK[i] - dtR / 0.26);   // a cut: the print keeps travelling from where it stood
+      shownK[i] = paK;
+      put(p, '--pa-k', num(paK));
       put(p, '--pv', num((1 - backOut(pInR, 1.2)) - pOut));           // the 1-2 degree settle
       put(p, '--po', '1');                                            // a print is paper: it slides in from beyond its bleeding edge, it never cross-fades
       const hInR = seg(t, 0.03, 0.30), hOutR = seg(t, 0.90, 1.10);
@@ -269,15 +301,24 @@
     const tf = u - E[4], f = el.finale;
     if (u > E[3] + 0.5 * DD) setNear(f);
     const st0 = tf > -0.05 && tf < 0.9 ? lineupStarts() : null;
+    const side = st0 && st0.side;                                     // phones: the top left pack slides in from the left edge
     for (let k = 0; k < 3; k++) {
       const a0 = st0 ? st0[k] : 0.02 + k * 0.08;                      // after the travelling pack has cleared this pack's way up
+      if (!k && side) {
+        const r = seg(tf, side.s, side.s + side.d);
+        put(f, '--a1', '0'); put(f, '--x1', num(1 - backOut(r, 0.5))); put(f, '--a1o', num(seg(r, 0.7, 1)));
+        continue;
+      }
+      if (!k) put(f, '--x1', '0');
       const r = seg(tf, a0, a0 + (a0 > 0.3 ? 0.2 : 0.25));
       put(f, '--a' + (k + 1), num(1 - backOut(r, 0.9)));              // rises from below the stage (100vh), opaque, and lands with a visible overshoot
       put(f, '--a' + (k + 1) + 'o', num(seg(r, 0.7, 1)));             // only the contact shadow fades in, as the pack lands
     }
     put(f, '--f-land', num(seg(tf, 0.50, 0.60)));
     put(f, '--f-nudge', num(st0 && st0[2] > 0.34 ? 0 : Math.sin(Math.PI * seg(tf, 0.55, 0.72))));   // the landing nudges a neighbour that already stands there
-    put(f, '--f-h', num(1 - easeOut4(seg(tf, 0.36, 0.62))));
+    // the heading: on phones it rises first (it stands above the flight, nothing crosses it), so the pack is never alone on the page (R5c)
+    const h0 = st0 && st0.grid ? 0.03 : 0.36;
+    put(f, '--f-h', num(1 - easeOut4(seg(tf, h0, h0 + 0.26))));
     put(f, '--f-u', num(easeOut3(seg(tf, 0.62, 0.80))));
     cls(f, 'is-live', tf > 0.6);
     put(root, '--fd-foot', num(seg(tf, 0.62, 0.82)));               // the leaf light fades into the paper at the stage's bottom edge
@@ -304,12 +345,15 @@
     // Where two rows overlap at rest (phones: 2 x 2), that much overlap is the composition, not a collision.
     const zTop = z.bottom - z.height * 0.932;
     const clearB = cells.map(() => -1), clearA = cells.map(() => -1);
+    const grid = cells[2].top > cells[0].top + cells[0].height * 0.3;   // phones: 2 x 2
+    const fly = [];
     for (let tf = -0.02; tf <= 0.56; tf += 0.01) {
       const ks = easeInOut(clamp((tf + 0.02) / 0.37)), kp = clamp((tf + 0.02) / 0.57), e = easeInOut(kp);
       const h = lerp(a.height, z.height, ks), half = h * 0.2;      // the pack itself is 0.4 of its frame's height wide
       const cx = lerp(a.left + a.width / 2, z.left + z.width / 2, e);
       const fb = lerp(a.bottom, z.bottom, e) - Math.sin(Math.PI * kp) * SH * 0.07;
       const bottom = fb - h * 0.052, top = fb - h * 0.932;
+      fly.push({ tf, left: cx - h * 0.235, top, bottom });
       cells.forEach((c, k) => {
         if (cx + half <= c.left + 3 || cx - half >= c.right - 3) return;
         if (bottom > c.top + 3) clearB[k] = tf;
@@ -323,8 +367,22 @@
       return { k, dir: above ? -1 : 1, s: Math.min(0.5, Math.max(0.02 + k * 0.08, free < 0 ? 0 : free + 0.02)) };
     });
     plan.slice().sort((p, q) => p.s - q.s).forEach((p, n, all) => { if (n && p.s < all[n - 1].s + 0.04) p.s = Math.min(0.52, all[n - 1].s + 0.04); });
+    /* Phones. The flight starts over the left column, so nothing can rise through it for the first third of the step,
+       and the page would stand empty around the pack. The top left pack comes in from the left edge instead (62 vw of
+       travel): it starts as early as it can without ever touching the flying pack, which leaves that corner as it goes. */
+    let sideIn = null;
+    if (grid) {
+      const c = cells[0], travel = W.innerWidth * 0.62, d = 0.32;
+      const hit = s => fly.some(q => q.tf >= s && q.top < c.bottom - 3 && q.bottom > c.top + 3 &&
+        c.right - (1 - backOut(seg(q.tf, s, s + d), 0.5)) * travel > q.left + 2);
+      let s = 0.04;
+      while (s < 0.3 && hit(s)) s += 0.01;
+      sideIn = { s, d };
+      plan[0].s = s; plan[0].dir = 1;
+    }
     plan.forEach(p => put(el.finale, '--d' + (p.k + 1), String(p.dir)));
     lsVal = plan.map(p => p.s);
+    lsVal.grid = grid; lsVal.side = sideIn;
     return lsVal;
   };
 
@@ -425,13 +483,21 @@
     hold = null;
     if (b && typeof b.jumpTo === 'function' && (pinned() || b.mode === 'static')) {
       // the switch answers the tap itself: its thumb slides now, not when the pack has turned (the page opens at the swap)
+      // ... and so do the buy pill and the browser colour: the whole chrome names the flavour that was asked for
       const i = FLAVORS.indexOf(target);
-      if (pinned() && i >= 0 && el.sw) {
-        el.sw.dataset.i = String(i);
-        el.swBtns.forEach((x, k) => { if (k === i) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+      jumpTo = target === 'buy' ? 5 : i + 1; jumpAt = performance.now();
+      const seq = ++goSeq;
+      if (pinned() && i >= 0) {
+        if (el.sw) {
+          el.sw.dataset.i = String(i);
+          el.swBtns.forEach((x, k) => { if (k === i) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+        }
+        showPill(target);
+        if (el.theme) el.theme.setAttribute('content', (CFG.walls || {})[target] || '#FFF6E0');
       }
       const pr = Promise.resolve(b.jumpTo(target));
       if (!pinned()) pr.then(() => requestAnimationFrame(pickPage));
+      else pr.then(() => setTimeout(() => { if (seq === goSeq) showPill(flavorNow); }, 120));   // whatever became of the jump, the pill names the open page
       return pr;
     }
     const node = target === 'buy' ? el.finale : el.plates[FLAVORS.indexOf(target)] || el.title;
@@ -488,6 +554,9 @@
   D.addEventListener('fd:mode', applyMode);
   D.addEventListener('fd:page', e => {
     if (!e.detail || typeof e.detail.page !== 'number') return;
+    // ENGINE names the target on the first frame of every cut (early): the pill, the sheet and the status answer at the tap,
+    // and the choreography knows where the cut is going (the pages in between stay shut, the target's print travels in)
+    if (e.detail.early && hold && pinned()) hold.to = e.detail.page;
     if (pinned()) setPage(e.detail.page); else pickPage();          // static book: the middle of the window decides
   });
   W.addEventListener('pageshow', e => { if (e.persisted) { applyMode(); if (pinned() && W.FDBook) render(W.FDBook.u || 0); } });

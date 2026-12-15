@@ -200,7 +200,7 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
   position: relative; height: var(--ph); overflow: clip;
   background: linear-gradient(90deg, rgb(94 86 112 / .13), rgb(94 86 112 / .04) 3.2vw, transparent 7vw);   /* recto: the spine is on the left */
 }
-.title::before {   /* the pool of sun the pack stands in */
+.title::before {   /* the pool of sun the pack stands in. It lies UNDER the leaf light: the pinned book paints it on the wall canvas and switches this one off, the static book moves it under its light layer (both in engine.css) */
   content: ""; position: absolute; inset: 0; z-index: 20; pointer-events: none;
   background: radial-gradient(44% 46% at 50% 64%, rgb(255 226 150 / .55), transparent 72%);
   opacity: var(--t-pool, 1);
@@ -260,7 +260,7 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 .chip--2 { --x: 93%;  --y: 83.5%; --w: 18%; --r: 20deg; }
 .chip--3 { --x: 2%;   --y: 84%;   --w: 20%; --r: 76deg; }
 .chip--4 { --x: 78%;  --y: 86.5%; --w: 16%; --r: -10deg; }
-.chip--5 { --x: 112%; --y: 85.5%; --w: 15%; --r: -62deg; }
+.chip--5 { --x: 114%; --y: 84.5%; --w: 18%; --r: -62deg; }
 .chip--6 { --x: 101%; --y: 17%;   --w: 15%; --r: -20deg; }
 /* a chip never comes within 24 px of the CTA or of the stamp and its footnote: it tucks in toward the pack instead */
 .chip--1 { --xmin: var(--cl); }
@@ -293,6 +293,8 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
   .chip--5 { display: none; }
 }
 @media (min-width: 761px) and (max-width: 900px) and (orientation: landscape) { .chip--4 { display: none; } }
+/* tall small laptops (1200x800, 1280x800): the pack is wide for the page, so the sixth chip has no free paper before the stamp */
+@media (min-width: 1181px) and (max-width: 1400px) and (max-aspect-ratio: 8 / 5) { .chip--5 { display: none; } }
 
 /* =====================================================================
    PAGES 1-4: four colour plates. One composition each; the static book shows it in flow, the pinned book stacks it.
@@ -486,7 +488,7 @@ html:not(.is-pinned) .switch { margin-top: calc(-72px - var(--margin) - 6px); ma
 @media (hover: hover) and (pointer: fine) {
   .finale__cell:hover .finale__pack { transform: translateY(-8px); }
 }
-.finale__under { position: relative; z-index: 25; margin-top: calc(var(--u) * 1.5); }
+.finale__under { position: relative; z-index: 25; margin-top: calc(var(--u) * 1.5 + 10px); }   /* the claims stand clear of the packs' contact shadows */
 .finale__note { margin-top: 5px; }
 .finale__shop { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; margin-top: calc(var(--u) * 1.4); }
 
@@ -581,15 +583,16 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
 
 /* last page: packs rise from below the stage (--a1..--a3: 1 -> 0, with overshoot) at full opacity, only their contact
    shadow fades in as they land (--a1o..--a3o); the heading rises, the rest fades up */
-.is-pinned .finale { pointer-events: none; --a1: 1; --a2: 1; --a3: 1; --a1o: 0; --a2o: 0; --a3o: 0; --f-h: 1; --f-u: 0; --f-land: 0; --f-nudge: 0; }
+.is-pinned .finale { pointer-events: none; --x1: 0; --a1: 1; --a2: 1; --a3: 1; --a1o: 0; --a2o: 0; --a3o: 0; --f-h: 1; --f-u: 0; --f-land: 0; --f-nudge: 0; }
 .is-pinned .finale.is-live :is(.finale__cell, .finale__shop) { pointer-events: auto; }
 .is-pinned .finale__h span { translate: 0 calc(var(--f-h) * 150%); }
-.is-pinned .finale__cell:nth-child(1) { --a: calc(var(--a1) * var(--d1, 1)); --ao: var(--a1o); }   /* --d: 1 rises from below, -1 drops in from above (pages.js lineupStarts) */
+.is-pinned .finale__cell:nth-child(1) { --a: calc(var(--a1) * var(--d1, 1)); --ax: var(--x1); --ao: var(--a1o); }   /* --d: 1 rises from below, -1 drops in from above (pages.js lineupStarts) */
 .is-pinned .finale__cell:nth-child(2) { --a: calc(var(--a2) * var(--d2, 1)); --ao: var(--a2o); }
 .is-pinned .finale__cell:nth-child(3) { --a: calc(var(--a3) * var(--d3, 1)); --ao: var(--a3o); }
 .is-pinned .finale__cell:nth-child(4) { --a: 0; --ao: 0; }
-.is-pinned .finale__cell :is(.finale__pack, .finale__cast) { translate: 0 calc(var(--a) * 100vh); }
-.is-pinned .finale__cell .finale__cast { translate: calc(var(--pack-cast-x) * var(--pkh) * .55) calc(var(--pack-cast-y) * var(--pkh) * .55 + var(--a) * 100vh); }
+/* --ax (phones, the top left pack): 1 = beyond the left edge of the page, 0 = in place */
+.is-pinned .finale__cell :is(.finale__pack, .finale__cast) { translate: calc(var(--ax, 0) * -62vw) calc(var(--a) * 100vh); }
+.is-pinned .finale__cell .finale__cast { translate: calc(var(--pack-cast-x) * var(--pkh) * .55 + var(--ax, 0) * -62vw) calc(var(--pack-cast-y) * var(--pkh) * .55 + var(--a) * 100vh); }
 .is-pinned .finale__cell::after { opacity: var(--ao); }
 .is-pinned .finale__cell:nth-child(3) .finale__pack { rotate: calc(var(--f-nudge) * 2deg); transform-origin: 50% 100%; }
 /* the plum cell: the canvas pack is the pack; its ground shadow appears when it lands */
@@ -736,6 +739,14 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
   .finale__under { padding-top: 4px; }
   .finale__shop { margin-top: 5px; }
   .finale__shop .shop { min-height: 44px; }
+}
+
+/* narrow phones (under 375 px): the claims are two composed lines inside the page margins, as on the last page;
+   one line would run edge to edge at 360 px and lose its last word at 320 px */
+@media (max-width: 374px) and (min-height: 521px), (max-width: 374px) and (orientation: portrait) {
+  .title__claims .claims--strip { margin-inline: 0; white-space: normal; font-size: .75rem; letter-spacing: 0; line-height: 1.3; }
+  .title__claims .claims--strip span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }
+  .title__claims .note { margin-top: 2px; }
 }
 
 /* =====================================================================

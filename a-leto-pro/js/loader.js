@@ -14,7 +14,7 @@
   var api = w.FDLoader = {
     done: new Promise(function (r) { doneR = r; }), // page revealed: start the intro
     gone: new Promise(function (r) { goneR = r; }), // loader node removed
-    add: add, finish: finish, shown: false, loaded: false
+    add: add, finish: finish, shown: false, loaded: false, t: {} // t: when the cover was shown / full / crunched / revealed (ms)
   };
   Object.defineProperty(api, 'progress', { enumerable: true, get: function () { return p; } });
 
@@ -107,7 +107,7 @@
   /* the cover paints with the first HTML; mark + chip fade in at 250 ms (CSS): a load done by then never shows them */
   function onShow() {
     if (phase) return;
-    phase = 1; shownAt = now(); api.shown = true; wantBook();
+    phase = 1; shownAt = api.t.shown = now(); api.shown = true; wantBook();
     if (say) setTimeout(function () { say.textContent = 'Загружаем лето'; }, 80);
   }
   if (ui) ui.addEventListener('animationstart', onShow);
@@ -126,8 +126,8 @@
     if (!phase && ui && +getComputedStyle(ui).opacity > 0) onShow();
     var dt = last ? Math.min(0.064, (t - last) / 1000) : 0, tg = target(), gap = tg - p;
     last = t;
-    // once everything is in, the chip finishes drying at 3.2/s: the cover never keeps a ready page waiting
-    if (gap > 0) p = Math.min(tg, p + Math.min(dt * (capped ? 5 : tg >= 1 ? 3.2 : 1.6), Math.max(dt * (tg >= 1 ? 2.4 : 0.3), gap * (1 - Math.exp(-dt / 0.2)))));
+    // once everything is in, the chip finishes drying at 7/s (under 150 ms): the cover never keeps a ready page waiting
+    if (gap > 0) p = Math.min(tg, p + Math.min(dt * (capped || tg >= 1 ? 7 : 1.6), Math.max(dt * (tg >= 1 ? 5 : 0.3), gap * (1 - Math.exp(-dt / 0.2)))));
     if (dr) {
       if (RM) dr.style.opacity = p.toFixed(3);
       else dr.style.webkitMaskPosition = dr.style.maskPosition = '0 ' + (19.4 + 51.6 * p).toFixed(2) + '%';
@@ -141,20 +141,19 @@
     if (phase > 1 || FREEZE >= 0 || !(capped || (items.indexOf(hold) < 0 && frac() >= 1))) return;
     if (!phase) { phase = 2; el.classList.add('fdl--off'); return reveal(160); }
     if (d.hidden) return reveal(0);
-    if (!fullAt) fullAt = now();
-    // on screen for at least 700 ms, so it never flashes; when the critical set was already in as the mark faded up
-    // (within 300 ms), 450 ms is enough for the chip to dry and the offer is not kept waiting
-    if (p >= 0.999 && now() - shownAt >= (fullAt - shownAt < 300 ? 450 : 700)) exit();
+    if (!fullAt) fullAt = api.t.full = now();
+    // on screen for at least 450 ms, so it never flashes: enough for the chip to dry, and the offer is not kept waiting
+    if (p >= 0.999 && now() - shownAt >= 450) exit();
   }
 
   /* exit: crunch (squash 4 %, 3-5 crumbs with gravity), then the dissolve */
   function exit() {
-    phase = 2;
+    phase = 2; api.t.exit = now();
     if (RM || !chip || !chip.animate) return reveal(RM ? 320 : 420);
     chip.animate([{ transform: 'none' }, { transform: 'scale(1.03,.96)', offset: 0.3 }, { transform: 'scale(.994,1.008)', offset: 0.68 }, { transform: 'none' }],
       { duration: 360, easing: 'cubic-bezier(.3,.7,.4,1)' });
     for (var n = 3 + (Math.random() * 3 | 0), i = 0; i < n; i++) crumb(i, n);
-    setTimeout(function () { reveal(380); }, 120); // the dissolve starts under the crunch: the page (and its offer) is there ~0.5 s after the fill
+    setTimeout(function () { reveal(300); }, 70); // the dissolve starts under the crunch: the page and its offer (already painted at full strength under the cover) are there ~0.3 s after the fill
   }
   var SHAPES = ['10% 30%,60% 0,100% 45%,70% 100%,15% 80%', '0 50%,40% 5%,95% 20%,80% 90%,30% 100%', '20% 10%,90% 30%,100% 80%,40% 100%,0 60%'];
   var TONES = ['#FFD98A,#F08A2A', '#FBC25A,#E5661D', '#F7A53A,#C9521A'];
@@ -175,7 +174,7 @@
   }
   function reveal(ms) {
     if (phase > 2) { if (!ms) end(); return; }
-    phase = 3; cancelAnimationFrame(raf); lock(0);
+    phase = 3; api.t.reveal = now(); cancelAnimationFrame(raf); lock(0);
     el.style.pointerEvents = 'none';
     if (!DEBUG) try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
     settle();
