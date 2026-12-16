@@ -20,6 +20,10 @@
 .fd-host { isolation: isolate; }
 .fd-host--rel { position: relative; }
 .fd-wall { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Pinned book: the paper's own colour under the wall canvases, never seen (the canvases cover it). It is there for the
+   compositor: the wall painted by the worker is not known to be opaque, so everything behind the stage (the document's
+   own background, tile by tile) was drawn under it on every frame; an opaque box behind the wall lets it be skipped. */
+.is-pinned .fd-light--cv { background: #FFF6E0; }
 
 .fd-shade {
   position: absolute; inset: 0;
@@ -64,8 +68,14 @@
 /* ---------- the one pack + its cast shadow ---------- */
 .fd-turn, .fd-cast, .fd-chips, .pack-hit { position: absolute; left: 0; top: 0; }
 .fd-turn { z-index: 30; transform-origin: 0 0; pointer-events: none; will-change: transform; }
-.fd-pack { display: block; width: 100%; height: 100%; }
-.fd-cast { z-index: 29; transform-origin: 0 0; pointer-events: none; mix-blend-mode: multiply; will-change: transform; }
+/* (overflow: visible: a canvas clips to its own box by default, and under the breath's 0.2 degree skew that clip is not
+   axis-aligned, which costs the pack a surface of its own on every frame at rest and at both ends of a turn. The picture
+   fills the box exactly, so there is nothing to clip.) */
+.fd-pack { display: block; width: 100%; height: 100%; overflow: visible; }
+/* the cast shadow: two bands (canvas.fd-cast), each inside a clip box that carries the multiply and is drawn in to the
+   band's own ink by the engine (main.js > band). The box is scaled, the canvas inside un-scaled: transforms only. */
+.fd-castw { position: absolute; left: 0; top: 0; z-index: 29; overflow: hidden; transform-origin: 0 0; pointer-events: none; mix-blend-mode: multiply; will-change: transform; }
+.fd-cast { transform-origin: 0 0; pointer-events: none; will-change: transform; }
 .fd-chips { z-index: 31; inset: 0; pointer-events: none; overflow: hidden; }
 .fd-chip, .fd-chip__sh { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
 .fd-chip { height: auto; }
@@ -83,7 +93,7 @@
 .is-pinned.fd-pack-ready .title__slot img,
 .is-pinned.fd-pack-ready .plate__slot img,
 .is-pinned.fd-pack-ready .finale__slot[data-f="plum"] img { visibility: hidden; }
-.is-static .fd-turn, .is-static .fd-cast, .is-static .fd-chips, .is-static .pack-hit, .is-static .fd-wall { display: none; }
+.is-static .fd-turn, .is-static .fd-castw, .is-static .fd-cast, .is-static .fd-chips, .is-static .pack-hit, .is-static .fd-wall { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .fd-layer { will-change: auto; }

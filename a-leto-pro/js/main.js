@@ -199,15 +199,22 @@
   const remoteWorker = () => {
     const cvs = new Map(), ctxs = new Map(), imgs = new Map();
     const raf = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(f, 17);
-    // (an image can arrive as its file and is decoded here: nothing that draws it runs before it is in)
+    // (an image can arrive as its file and is decoded here. A batch waits for the images IT draws and for no others: the
+    //  leaf branch of the page after next, decoding while this page floods, does not hold a frame of the flood back.
+    //  Batches keep their order; canvases and ready bitmaps are taken at once, they are always posted before their first use.)
     let chain = Promise.resolve();
+    const pend = new Map();
     self.onmessage = ev => {
       const m = ev.data;
       if (m.t === 'imgf') {
-        const p = (m.opt ? self.createImageBitmap(m.file, m.opt).catch(() => self.createImageBitmap(m.file)) : self.createImageBitmap(m.file)).then(bm => { imgs.set(m.id, bm); }, () => {});
-        chain = chain.then(() => p); return;
+        const p = (m.opt ? self.createImageBitmap(m.file, m.opt).catch(() => self.createImageBitmap(m.file)) : self.createImageBitmap(m.file))
+          .then(bm => { imgs.set(m.id, bm); }, () => {}).then(() => { pend.delete(m.id); });
+        pend.set(m.id, p); return;
       }
-      chain = chain.then(() => handle(m));
+      if (m.t !== 'run') { handle(m); return; }
+      let need = null;
+      if (pend.size) for (let i = 0; i < m.q.length; i++) { const op = m.q[i]; if (op[1] === 'drawImage' && op[2][0] && op[2][0].i != null && pend.has(op[2][0].i)) (need || (need = [])).push(pend.get(op[2][0].i)); }
+      chain = chain.then(() => (need ? Promise.all(need) : 0)).then(() => handle(m));
     };
     const handle = m => {
       if (m.t === 'img') { imgs.set(m.id, m.bm); return; }
@@ -1301,7 +1308,7 @@
     let LAYERS = Q.has('layers') ? Q.get('layers') !== '0' : PHONE;        // (?layers=0 / 1: debug)
     let dbgHold = false;
     // (measurement hooks: switch the resting light between layers and wall, stop the drift where it is)
-    FDBook.debug = { get pack() { return { mode: bmMode, w: cw, h: ch, held: frames.map(a => a.filter(e => e && e.bm).map(e => e.key)) }; }, get wall() { return RC ? { on: RC.on, sent: RC.n, done: RC.acks, ms: +RC.ms.toFixed(2), pend: RC.pend } : null; }, layers: v => { LAYERS = !!v; kick(); }, hold: v => { dbgHold = !!v; }, w0: v => { W0.off = !v; }, get fast() { return fast; }, get bakeMs() { return +bakeMs.toFixed(2); }, get layered() { return !!light.layered; } };
+    FDBook.debug = { get pack() { return { mode: bmMode, w: cw, h: ch, held: frames.map(a => a.filter(e => e && e.bm).map(e => e.key)) }; }, get wall() { return RC ? { on: RC.on, sent: RC.n, done: RC.acks, ms: +RC.ms.toFixed(2), pend: RC.pend } : null; }, get cast() { return { rx0: CB.rx0, hx0: CB.hx0, hy0: CB.hy0, hw: CB.hw, hh: CB.hh, inkR: CB.inkR, inkB: CB.inkB, inkH: CB.inkH, deg: CB.deg }; }, layers: v => { LAYERS = !!v; kick(); }, lowin: v => { lowIn = +v; lastWall = ''; kick(); }, crop: v => { CB.crop = !!v; lastCast = ''; CB.k = ''; kick(); }, hold: v => { dbgHold = !!v; }, w0: v => { W0.off = !v; }, get fast() { return fast; }, get bakeMs() { return +bakeMs.toFixed(2); }, get layered() { return !!light.layered; } };
     // the wall of the stepped book is rastered in a worker (see REMOTE CANVAS); ?u= and ?nosnap paint here, as ?worker=0 does
     const RC = CV_LIGHT && STEP && Q.get('worker') !== '0' ? makeRemote(() => { if (!ac.signal.aborted) wallLocal(); }) : null;
     RCUR = RC;
@@ -1310,9 +1317,12 @@
     let tctx = light.wallT ? light.wallT.getContext('2d') : null, tShown = false, tRest = 0, wallReady = !tctx, wallSeen = !tctx, stallAt = 0;
     const GS = 4;
     let gcv, gctx, acv, actx;                             // the flood's soft passes, 1/GS of the wall; gathered in acv and laid on the wall in one stretch
+    let lowIn = 1;                                        // (debug: 0 = never, 2 = always)
+    let icv = null, ictx = null;                          // large remote walls: the light inside the front (glow, rim), gathered at 1/GS as well
     const mkFlood = () => {
       const one = () => (RC && RC.on && tctx ? RC.canvas(1, 1) : document.createElement('canvas'));
       gcv = one(); gctx = gcv.getContext('2d'); acv = one(); actx = acv.getContext('2d');
+      icv = one(); ictx = icv.getContext('2d');
     };
     mkFlood();
     if (RC) RC.onAck = m => {
@@ -1336,17 +1346,30 @@
     // layer over the pack and its surroundings was most of a frame's compositing on a large screen.
     const cast = document.createElement('canvas');
     const mkBand = () => { const cv = document.createElement('canvas'); cv.className = 'fd-cast'; cv.setAttribute('aria-hidden', 'true'); return cv; };
-    const castR = mkBand(), castB = mkBand(), rctx = castR.getContext('2d'), bctx = castB.getContext('2d');
+    // (the bands are read back after each shadow frame, see `inkBox`: kept on the CPU)
+    const castR = mkBand(), castB = mkBand(), rctx = castR.getContext('2d', { willReadFrequently: true }), bctx = castB.getContext('2d', { willReadFrequently: true });
+    // Each band sits in a clip box of its own (`.fd-castw`, which carries the multiply), and the box is drawn in to the
+    // band's own ink on every shadow frame: a compositor that blends on the CPU pays for every pixel of a multiply
+    // layer, shaded or not, twice (its own surface, then the blend), and two thirds of a band are empty. Only the box's
+    // transform changes (a non-uniform scale, undone on the canvas inside): no layout, and the shadow's pixels are the same.
+    const mkClip = cv => { const d = document.createElement('div'); d.className = 'fd-castw'; d.setAttribute('aria-hidden', 'true'); d.appendChild(cv); return d; };
+    const clipR = mkClip(castR), clipB = mkClip(castB);
+    // A third, very small band: the shade seen THROUGH the pouch's hang hole (top centre of every frame, 0.10 x 0.03 pack
+    // heights). The two bands above leave out everything behind the pack's own box, and the hole showed lit paper where the
+    // snapshot shows the pack's shade. It lies wholly under the pouch's opaque header and ends where the band beside the pack
+    // begins, so none of its edges can show; it is drawn while the pack faces the reader (up to 40 degrees) and stands in its box; empty in the whip, a lift, a drop or a squash.
+    const castH3 = mkBand(), hctx = castH3.getContext('2d', { willReadFrequently: true }), clipH = mkClip(castH3);
+    castH3.classList.add('fd-cast--hole');
     // (the two bands overlap under the pack's base by OV cast px and cross-fade there, one rising as the other falls: no
     //  edge of either layer carries any shade, so nothing depends on how a compositor snaps two layers that touch)
-    const CB = { ry0: 0, by0: 0, bw: 1, rw: 1, rwN: 1, rwW: 1, rx0: 0, ov: 12, wide: false, k: '' };      // band geometry, in cast px
+    const CB = { crop: true, cpx: 1, inkR: null, inkB: null, inkH: null, hx0: 0, hy0: 0, hw: 1, hh: 1, ry0: 0, by0: 0, bw: 1, rw: 1, rwN: 1, rwW: 1, rx0: 0, ov: 12, wide: false, k: '' };      // band geometry, in cast px
     const turn = div('fd-turn');
     const canvas = document.createElement('canvas'); canvas.className = 'fd-pack';
     turn.appendChild(canvas);
     const chipsLayer = div('fd-chips');
     const hit = document.createElement('button');
     hit.type = 'button'; hit.className = 'pack-hit'; hit.setAttribute('aria-label', 'Хрустнуть');
-    stage.append(castR, castB, turn, chipsLayer, hit);
+    stage.append(clipR, clipB, clipH, turn, chipsLayer, hit);
     const ctx = canvas.getContext('2d');
     const sctx = cast.getContext('2d');
 
@@ -1517,7 +1540,7 @@
       const exact = cw > 0 && (bmMode === 3 || (bmMode === 2 && (f === current || f === current + 1 || f === aim)) || (restFrame(f, k) && (bmMode >= 1 || f === current)));
       return exact ? `${e.hd ? 'h' : 's'}${cw}x${ch}` : (e.sd ? 'sn' : 'hn');
     };
-    const mkQ = []; let mkOn = 0;
+    const mkQ = []; let mkOn = 0, restAt = -1e9;
     const freeBm = bm => { if (bm) { bm._sil = null; if (bm._small && bm._small.close) bm._small.close(); bm._small = null; if (bm.close) bm.close(); } };
     const makeBm = (file, key) => {
       const m = /^[hs](\d+)x(\d+)$/.exec(key);
@@ -1534,7 +1557,11 @@
     const pumpBm = () => {
       // while a page turns, only what the turn itself is missing is made; refinements (HD, a new size) wait for the page to rest
       const busy = !!(step || book.cut);
-      while (mkOn < 3 && mkQ.length) {
+      // (a page has just come to rest: the next flavour's 25 frames are decoded one at a time for the first 400 ms, so the
+      //  landing's last frames do not share the processor with three decoders; a reader who is already asking for the
+      //  next page gets all three at once)
+      const lim = !busy && !waiting && !queued && performance.now() - restAt < 400 ? 1 : 3;
+      while (mkOn < lim && mkQ.length) {
         let bi = -1, bs = Infinity;
         for (let i = 0; i < mkQ.length; i++) {
           const q = mkQ[i], e = frames[q.f][q.k];
@@ -1634,6 +1661,7 @@
 
     /* --- layout: the slots are the composition (PAGES); the engine measures them --- */
     let SW = 1, SH = 1, margin = 12, slots = [], maxW = 1, maxH = 1, cw = 0, ch = 0, fw = 0, fh = 0, fdpr = 1, pools = [], holes = [], tboxes = [];
+    const INK = 2;                                      // alpha (of 255) from which a cast-shadow pixel counts as shade
     const PADX = 0.55, PADY = 0.22;                     // room around the pack box in the cast-shadow canvas (in pack heights)
     let castH = 1;
     const relRect = node => {
@@ -1691,6 +1719,13 @@
       CB.rw = CB.wide ? CB.rwW : CB.rwN;
       castR.style.width = (CB.rw * cpx).toFixed(2) + 'px'; castR.style.height = (castR.height * cpx).toFixed(2) + 'px';
       castB.style.width = (CB.bw * cpx).toFixed(2) + 'px'; castB.style.height = (castB.height * cpx).toFixed(2) + 'px';
+      // (the clip boxes: the largest band, in the same CSS px; they are only ever scaled)
+      clipR.style.width = (CB.rwW * cpx).toFixed(2) + 'px'; clipR.style.height = castR.style.height;
+      clipB.style.width = castB.style.width; clipB.style.height = castB.style.height;
+      CB.hx0 = Math.round(castH * (PADX + 0.375 - 0.06)); CB.hy0 = Math.round(castH * (PADY + 0.078)); CB.hw = Math.round(castH * 0.12); CB.hh = Math.round(castH * 0.05);
+      if (castH3.width !== CB.hw || castH3.height !== CB.hh) { castH3.width = CB.hw; castH3.height = CB.hh; }
+      castH3.style.width = clipH.style.width = (CB.hw * cpx).toFixed(2) + 'px'; castH3.style.height = clipH.style.height = (CB.hh * cpx).toFixed(2) + 'px';
+      CB.cpx = cpx; CB.inkR = CB.inkB = CB.inkH = null;
       CB.k = '';
       fdpr = Math.min(PHONE ? 2 : 1.5, window.devicePixelRatio || 1);
       if (PHONE) fdpr = Math.min(fdpr, Math.sqrt(1e6 / Math.max(1, SW * SH)));
@@ -1699,6 +1734,7 @@
         fw = light.wall.width = sw; fh = light.wall.height = sh;
         if (tctx) { light.wallT.width = sw; light.wallT.height = sh; }
         gcv.width = acv.width = Math.ceil(sw / GS); gcv.height = acv.height = Math.ceil(sh / GS);
+        icv.width = gcv.width; icv.height = gcv.height;
       }
       packDirty = true; lastWall = ''; lastCast = ''; lastPack = ''; W0.key = W0.pend = '';
       planBm();
@@ -1902,14 +1938,14 @@
       const hq = Math.max(1, boxH);
       const dist = (SUN.h.pack * long) + lift / hq * 1.6;        // in pack heights along the vector
       const ox = SUN.packOffset[0] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist, oy = SUN.packOffset[1] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist * 0.6;
-      const key = `${img ? img._id || img.src : ''}|${(deg / 1.5 | 0)}|${ox.toFixed(3)}|${rgb(deepRGB)}|${(lift | 0)}|${squashK.toFixed(2)}|${top.toFixed(2)}`;
+      const key = `${img ? img._id || img.src : ''}|${(deg / 1.5 | 0)}|${ox.toFixed(3)}|${rgb(deepRGB)}|${(lift | 0)}|${squashK.toFixed(2)}|${top.toFixed(2)}|${CB.calm ? 1 : 0}`;
       if (key === lastCast) return;
       lastCast = key;
       const W0 = cast.width, H0 = cast.height, H = castH;
       sctx.setTransform(1, 0, 0, 1, 0, 0);
       sctx.globalCompositeOperation = 'source-over'; sctx.globalAlpha = 1; sctx.filter = 'none';
       sctx.clearRect(0, 0, W0, H0);
-      if (!img) { CB.k = ''; rctx.clearRect(0, 0, castR.width, castR.height); bctx.clearRect(0, 0, castB.width, castB.height); return; }
+      if (!img) { CB.k = ''; CB.inkR = CB.inkB = null; CB.inkH = [0, 0, 1, 1]; if (CB.hOn !== false) { CB.hOn = false; clipH.style.visibility = 'hidden'; } rctx.clearRect(0, 0, castR.width, castR.height); bctx.clearRect(0, 0, castB.width, castB.height); hctx.clearRect(0, 0, CB.hw, CB.hh); return; }
       const px = PADX * H, py = PADY * H;
       const airy = clamp(lift / hq * 6);
       // title page (R4c): the pack stands in front of «хрустит.», so the shade of its top edge has to lie across the letters
@@ -1954,7 +1990,7 @@
       // the two bands on the screen: whole cast pixels, copied 1:1
       const S = img._sil, reach = Math.max(ox, SUN.x * 0.062) * H + 3 * castBlur(airy);
       const wide = reach > 0.25 * H - 2;
-      if (wide !== CB.wide) { CB.wide = wide; CB.rw = wide ? CB.rwW : CB.rwN; castR.style.width = (CB.rw * maxH / castH).toFixed(2) + 'px'; }
+      if (wide !== CB.wide) { CB.wide = wide; CB.rw = wide ? CB.rwW : CB.rwN; castR.style.width = (CB.rw * maxH / castH).toFixed(2) + 'px'; CB.k = ''; }
       // rx0 = the left edge of the band beside the pack; the band under the pack ends OV px further right
       CB.rx0 = clamp(Math.round((S ? S.xr : (PADX + 0.75) * H) - 0.105 * H) - CB.ov, 0, W0 - CB.rw);
       const ov = CB.ov, dy = CB.by0 - CB.ry0;
@@ -1968,14 +2004,47 @@
       fade = bctx.createLinearGradient(CB.bw - ov, 0, CB.bw, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
       bctx.globalCompositeOperation = 'destination-in'; bctx.fillStyle = fade;
       bctx.save(); bctx.beginPath(); bctx.rect(CB.bw - ov, 0, ov, castB.height); bctx.clip(); bctx.fillRect(CB.bw - ov, 0, ov, castB.height); bctx.restore();
+      CB.inkR = inkBox(rctx, CB.rw, castR.height); CB.inkB = inkBox(bctx, CB.bw, castB.height); CB.k = '';
+      // the hang hole's band (never under the band beside the pack: that one starts further right while the pack faces us)
+      hctx.clearRect(0, 0, CB.hw, CB.hh);
+      CB.deg = deg;
+      const hwN = Math.min(CB.hw, CB.rx0 - CB.hx0);       // (it ends where the band beside the pack begins)
+      if (CB.calm && Math.abs(deg) <= 40 && hwN >= 4) { hctx.drawImage(cast, CB.hx0, CB.hy0, hwN, CB.hh, 0, 0, hwN, CB.hh); CB.inkH = inkBox(hctx, hwN, CB.hh) || [0, 0, hwN, CB.hh]; }
+      else CB.inkH = [0, 0, 1, 1];
+      const hOn = CB.inkH[2] - CB.inkH[0] > 1;
+      if (hOn !== CB.hOn) { CB.hOn = hOn; clipH.style.visibility = hOn ? '' : 'hidden'; }
+    };
+    // the box of a band that holds any shade at all, in band px [x0, y0, x1, y1] (one px of margin); null = keep the whole band
+    const inkBox = (c, w, h) => {
+      let d;
+      if (!CB.crop) return null;
+      try { d = c.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+      let x0 = w, x1 = -1, y0 = -1, y1 = -1;
+      for (let y = 0, i = 3; y < h; y++) {
+        let any = false;
+        for (let x = 0; x < w; x++, i += 4) if (d[i] >= INK) { any = true; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+        if (any) { if (y0 < 0) y0 = y; y1 = y; }
+      }
+      if (x1 < 0) return [0, 0, 1, 1];
+      return [Math.max(0, x0 - 1), Math.max(0, y0 - 1), Math.min(w, x1 + 2), Math.min(h, y1 + 2)];
     };
     // the bands follow the pack's box (after the shadow is drawn: the band beside the pack follows the frame's own edge)
     const placeCast = box => {
       const u = box.h / castH, sc = box.h / maxH, x0 = box.x - PADX * box.h, y0 = box.y - PADY * box.h;
-      const k = `${box.x.toFixed(2)}|${box.y.toFixed(2)}|${box.h.toFixed(2)}|${CB.rx0}|${CB.rw}`;
+      const k = `${box.x.toFixed(2)}|${box.y.toFixed(2)}|${box.h.toFixed(2)}|${CB.rx0}|${CB.rw}|${CB.inkR || ''}|${CB.inkB || ''}|${CB.inkH || ''}`;
       if (k === CB.k) return; CB.k = k;
-      castR.style.transform = `translate3d(${(x0 + CB.rx0 * u).toFixed(3)}px, ${(y0 + CB.ry0 * u).toFixed(3)}px, 0) scale(${sc.toFixed(5)})`;
-      castB.style.transform = `translate3d(${(x0 + (CB.rx0 + CB.ov - CB.bw) * u).toFixed(3)}px, ${(y0 + CB.by0 * u).toFixed(3)}px, 0) scale(${sc.toFixed(5)})`;
+      band(clipR, castR, x0 + CB.rx0 * u, y0 + CB.ry0 * u, sc, CB.inkR, CB.rw, CB.rwW, castR.height);
+      band(clipB, castB, x0 + (CB.rx0 + CB.ov - CB.bw) * u, y0 + CB.by0 * u, sc, CB.inkB, CB.bw, CB.bw, castB.height);
+      band(clipH, castH3, x0 + CB.hx0 * u, y0 + CB.hy0 * u, sc, CB.inkH, CB.hw, CB.hw, CB.hh);
+    };
+    // one band: its canvas at (X, Y), `sc` screen px per CSS px, seen through its clip box drawn in to `ink`
+    // (w = the band's columns in use, wMax = the clip box's width in band px, h = its rows)
+    const band = (clip, cv, X, Y, sc, ink, w, wMax, h) => {
+      // (a canvas column is c * w / wMax CSS px wide: the canvas's CSS box is the columns in use, its bitmap the widest band)
+      const c = CB.cpx, cxs = c * w / wMax, I = ink || [0, 0, w, h];
+      const cx0 = I[0] * cxs, cy0 = I[1] * c, kx = (I[2] - I[0]) * cxs / (wMax * c), ky = (I[3] - I[1]) / h;
+      clip.style.transform = `translate3d(${(X + cx0 * sc).toFixed(3)}px, ${(Y + cy0 * sc).toFixed(3)}px, 0) scale(${(sc * kx).toFixed(6)}, ${(sc * ky).toFixed(6)})`;
+      cv.style.transform = `scale(${(1 / kx).toFixed(6)}, ${(1 / ky).toFixed(6)}) translate(${(-cx0).toFixed(3)}px, ${(-cy0).toFixed(3)}px)`;
     };
 
     /* --- the wall canvas: plate + cream margin, flood as light, gutter, pools --- */
@@ -2139,22 +2208,31 @@
         c.drawImage(acv, 0, 0, gw, gh, 0, 0, gw * GS, gh * GS);
         c.save();
         c.clip(path);
+        // On a large wall painted by the worker (1.7 MP and up) the light inside the front is gathered at 1/GS like the
+        // glow outside it, and laid on the wall in one stretch through the front's own full-size clip: two gradients over
+        // the whole wall and five wide strokes of the front were a third of a flood frame there, and the flood ran at
+        // half the rate of the pack. They are low, smooth washes (the narrowest rim band is 10 px and 8 % strong); the
+        // front's edge itself stays the full-size clip. Smaller walls, ?u= and the main-thread wall paint them as before.
+        const low = lowIn === 2 || (lowIn === 1 && !!tctx && c === tctx && fw * fh >= 1.7e6);
+        const ic = low ? ictx : c;
+        if (low) { ic.setTransform(1, 0, 0, 1, 0, 0); ic.globalCompositeOperation = 'source-over'; ic.globalAlpha = 1; ic.clearRect(0, 0, gw, gh); ic.setTransform(1 / GS, 0, 0, 1 / GS, 0, 0); ic.lineJoin = 'round'; }
         // inside, the light is strongest where it comes from: the wall glows toward the emitter (the pack's opening)
         // and is a little brighter again just behind the front; both settle to the plain wall as the page fills
         const lit = hex(L[to].fleck);
-        const eg = c.createRadialGradient(X, Y, 0, X, Y, Math.max(R * 0.95, 60 * s));
+        const eg = ic.createRadialGradient(X, Y, 0, X, Y, Math.max(R * 0.95, 60 * s));
         eg.addColorStop(0, rgb(lit, (0.2 * settle).toFixed(3))); eg.addColorStop(0.45, rgb(lit, (0.09 * settle).toFixed(3))); eg.addColorStop(1, rgb(lit, 0));
-        c.fillStyle = eg; c.fillRect(0, 0, fw, fh);
-        const lg = c.createRadialGradient(X, Y, R * 0.5, X, Y, R * 1.08);
+        ic.fillStyle = eg; ic.fillRect(0, 0, fw, fh);
+        const lg = ic.createRadialGradient(X, Y, R * 0.5, X, Y, R * 1.08);
         lg.addColorStop(0, rgb(lit, 0)); lg.addColorStop(0.8, rgb(lit, (0.08 * settle).toFixed(3))); lg.addColorStop(1, rgb(lit, (0.03 * settle).toFixed(3)));
-        c.fillStyle = lg; c.fillRect(0, 0, fw, fh);
+        ic.fillStyle = lg; ic.fillRect(0, 0, fw, fh);
         // the deep rim: a soft falloff of the light at its edge, on the side away from the sun (the lit side stays open)
         const sx0 = X - SUN.x * R * 1.05, sy0 = Y - SUN.y * R * 1.05, sx1 = X + SUN.x * R * 1.05, sy1 = Y + SUN.y * R * 1.05;
-        const rimG = c.createLinearGradient(sx0, sy0, sx1, sy1), dc = hex(deep);
+        const rimG = ic.createLinearGradient(sx0, sy0, sx1, sy1), dc = hex(deep);
         rimG.addColorStop(0, rgb(dc, 0.25)); rimG.addColorStop(0.45, rgb(dc, 0.6)); rimG.addColorStop(1, rgb(dc, 1));
-        c.strokeStyle = rimG;
+        ic.strokeStyle = rimG;
         const crisp = 1 - 0.8 * young;                       // rim and meniscus belong to a settled edge: a young, soft front has neither
-        [[40, 0.05], [30, 0.06], [21, 0.075], [13, 0.085], [6, 0.08]].forEach(([w, al]) => { c.globalAlpha = al * settle * crisp; c.lineWidth = (w + sigF * 1.5) * s; c.stroke(path); });
+        [[40, 0.05], [30, 0.06], [21, 0.075], [13, 0.085], [6, 0.08]].forEach(([w, al]) => { ic.globalAlpha = al * settle * crisp; ic.lineWidth = (w + sigF * 1.5) * s; ic.stroke(path); });
+        if (low) { ic.globalAlpha = 1; c.globalAlpha = 1; c.drawImage(icv, 0, 0, gw, gh, 0, 0, gw * GS, gh * GS); }
         c.restore();
         // a bright meniscus only where the front faces the sun (upper left), fading out round the sides
         const menG = c.createLinearGradient(sx0, sy0, sx1, sy1);
@@ -2419,13 +2497,15 @@
       const kk = sstep(0.05, 0.9, fl.r);
       const dusk = PHONE ? 1.08 : 1.4;                                             // Слива is dusk: longer shadows (a phone has no wall beside the pack for them)
       const long = lerp(fl.from === 4 ? dusk : 1, fl.to === 4 ? dusk : 1, kk);
+      // (the hang hole's band only while the pack stands in its box: not lifted, dropped or squashed)
+      CB.calm = Math.abs(dropY) < 0.5 && sq < 0.002 && pack.lift + introLift < 0.5;
       drawCast(img, deg, pack.lift + introLift, pack.box.h, mix(L[fl.from].deep, L[fl.to].deep, kk), long, sq, cut ? 0 : typeOn(0, u) * clamp(1 - Math.abs(deg - SUN.heroDeg) / 25));
       // on the last page PAGES' own cell shadow takes over as the pack lands (its --f-land runs tf 0.50-0.60)
       const ck = cut ? clamp((performance.now() - cut.t0) / cut.ms) : 0;
       const tfc = cut ? (cut.to === 5 ? 0.5 + 0.1 * sstep(0.8, 1, ck) : cut.from === 5 ? 0.6 - 0.1 * sstep(0, 0.2, ck) : 0) : u - E[4];
       const co = (1 - sstep(0.5, 0.6, tfc)).toFixed(3);
       placeCast(pack.box);
-      if (cast._o !== co) { cast._o = co; castR.style.opacity = castB.style.opacity = co; }
+      if (cast._o !== co) { cast._o = co; clipR.style.opacity = clipB.style.opacity = clipH.style.opacity = co; }
 
       /* hit area: only where the pack is the page's own (title + spreads) */
       const hitOn = !cut && page < 5 && restK > 0.5;
@@ -2583,9 +2663,11 @@
       setAim(clamp(to - 2, 0, N - 1));
       pump();
       waiting = { to, t0: performance.now() };
+      pumpBm();
       kick();
     };
     const arrive = () => {
+      restAt = performance.now();
       warmLight();
       syncBm();
       if (locked()) return;
@@ -2895,7 +2977,7 @@
       if (lenis) { if (lenisRaf && window.gsap) window.gsap.ticker.remove(lenisRaf); lenis.destroy(); }
       const y = uOfScroll();
       if (RC) { RC.destroy(); if (RCUR === RC) RCUR = null; }
-      light.destroy(); castR.remove(); castB.remove(); turn.remove(); chipsLayer.remove(); hit.remove();
+      light.destroy(); clipR.remove(); clipB.remove(); clipH.remove(); turn.remove(); chipsLayer.remove(); hit.remove();
       wrap.parentNode.insertBefore(stage, wrap); wrap.remove();
       stage.classList.remove('fd-stage');
       root.classList.remove('fd-pack-ready', 'fd-intro');
