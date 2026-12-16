@@ -289,6 +289,7 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 @media (min-width: 761px) and (max-width: 1180px) and (orientation: landscape) {
   .chip--1 { --x: -20%; --y: 84%; --w: 17%; }
   .chip--2 { --x: 86%; --w: 15%; }
+  .chip--3 { --x: 7.5%; --y: 80.5%; --xmin: calc(var(--cl) + 11.5%); }   /* the melon crescent stands clear of the watermelon chip */
   .chip--4 { --x: 74%; }
   .chip--5 { display: none; }
 }
@@ -583,14 +584,14 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
 
 /* last page: packs rise from below the stage (--a1..--a3: 1 -> 0, with overshoot) at full opacity, only their contact
    shadow fades in as they land (--a1o..--a3o); the heading rises, the rest fades up */
-.is-pinned .finale { pointer-events: none; --x1: 0; --a1: 1; --a2: 1; --a3: 1; --a1o: 0; --a2o: 0; --a3o: 0; --f-h: 1; --f-u: 0; --f-land: 0; --f-nudge: 0; }
+.is-pinned .finale { pointer-events: none; --x1: 0; --x2: 0; --a1: 1; --a2: 1; --a3: 1; --a1o: 0; --a2o: 0; --a3o: 0; --f-h: 1; --f-u: 0; --f-land: 0; --f-nudge: 0; }
 .is-pinned .finale.is-live :is(.finale__cell, .finale__shop) { pointer-events: auto; }
 .is-pinned .finale__h span { translate: 0 calc(var(--f-h) * 150%); }
 .is-pinned .finale__cell:nth-child(1) { --a: calc(var(--a1) * var(--d1, 1)); --ax: var(--x1); --ao: var(--a1o); }   /* --d: 1 rises from below, -1 drops in from above (pages.js lineupStarts) */
-.is-pinned .finale__cell:nth-child(2) { --a: calc(var(--a2) * var(--d2, 1)); --ao: var(--a2o); }
+.is-pinned .finale__cell:nth-child(2) { --a: calc(var(--a2) * var(--d2, 1)); --ax: calc(var(--x2) * -1); --ao: var(--a2o); }   /* phones: from the right edge */
 .is-pinned .finale__cell:nth-child(3) { --a: calc(var(--a3) * var(--d3, 1)); --ao: var(--a3o); }
 .is-pinned .finale__cell:nth-child(4) { --a: 0; --ao: 0; }
-/* --ax (phones, the top left pack): 1 = beyond the left edge of the page, 0 = in place */
+/* --ax (phones, the top row): 1 = beyond the left edge of the page, -1 = beyond the right edge, 0 = in place */
 .is-pinned .finale__cell :is(.finale__pack, .finale__cast) { translate: calc(var(--ax, 0) * -62vw) calc(var(--a) * 100vh); }
 .is-pinned .finale__cell .finale__cast { translate: calc(var(--pack-cast-x) * var(--pkh) * .55 + var(--ax, 0) * -62vw) calc(var(--pack-cast-y) * var(--pkh) * .55 + var(--a) * 100vh); }
 .is-pinned .finale__cell::after { opacity: var(--ao); }
@@ -694,8 +695,12 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
   /* last page: heading, 2 x 2 packs (the front row overlaps the back row), reassurance, footnote, shops */
   .finale {
     --ph: max(100svh, 560px);
-    --pkh: calc(var(--m) * 80.2);
-    --rowoff: clamp(var(--pkh) * .4, calc(100svh - 304px - var(--st) - var(--sb) - var(--pkh)), var(--pkh) + 8px);
+    /* the front row never covers the flavour band of the back row (the band ends at .48 of a pack): at least half of
+       the back row always shows. On a short screen the type around the packs closes up first (see "short phones"),
+       and only then do the packs get smaller, so the shops still end above the fold */
+    --pkroom: calc(100svh - 304px - var(--st) - var(--sb));
+    --pkh: min(calc(var(--m) * 80.2), var(--pkroom) / 1.5);
+    --rowoff: clamp(var(--pkh) * .5, calc(var(--pkroom) - var(--pkh)), var(--pkh) + 8px);
     justify-content: flex-start;
     padding: calc(66px + var(--st)) 16px calc(12px + var(--sb));
     background: none;
@@ -732,13 +737,18 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
   .plate--watermelon .plate__print { top: 33%; }
   .plate--apricot .plate__print { top: 34%; }
   .plate--plum .plate__print { top: 35%; }
-  .finale__shop .shop--text { min-height: 40px; }
-  .finale { padding-top: calc(60px + var(--st)); --rowoff: clamp(var(--pkh) * .4, calc(100svh - 262px - var(--st) - var(--sb) - var(--pkh)), var(--pkh) + 8px); }
-  .finale__h { font-size: min(calc(var(--m) * 10.4), 6.2svh); }
-  .finale__row { margin-top: 4px; }
-  .finale__under { padding-top: 4px; }
-  .finale__shop { margin-top: 5px; }
+  /* last page: the room goes to the packs (160 px wide at 375x667, 151 px at 360x640). The heading, the gaps,
+     the leading of the claims and the wholesale line close up instead; the two shop buttons keep their 44 px */
+  .finale { padding-top: calc(58px + var(--st)); padding-bottom: calc(10px + var(--sb)); --pkroom: calc(100svh - 230px - var(--st) - var(--sb)); }
+  .finale__h { font-size: min(calc(var(--m) * 9.6), 5.6svh); }
+  .finale__row { margin-top: 0; }
+  .finale__under { padding-top: 2px; }
+  .finale__claims { line-height: 1.25; }
+  .finale__note { margin-top: 1px; line-height: 1.25; }
+  .finale__shop { margin-top: 4px; }
   .finale__shop .shop { min-height: 44px; }
+  .finale__shop .shop--text { position: relative; min-height: 32px; margin-bottom: -4px; }
+  .finale__shop a.shop--text::before { content: ""; position: absolute; inset: -6px 0; }   /* a 44 px target once it is a link */
 }
 
 /* narrow phones (under 375 px): the claims are two composed lines inside the page margins, as on the last page;

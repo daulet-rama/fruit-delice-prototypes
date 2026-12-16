@@ -109,7 +109,7 @@
   const stateAt = (u, page = pageOf(u)) => {
     const spread = page >= 1 && page <= 4 ? page - 1 : -1;
     return { page, flavor: flavorOf(page), spread, t: spread >= 0 ? (u - E[spread]) / D : (u < E0 ? u / E0 - 1 : 1 + (u - E[4]) / FIN),
-             tf: u - E[4], cut: !!book.cut, intro: book.intro };
+             tf: u - E[4], cut: !!book.cut, swap: !!(book.cut && book.cut.em), intro: book.intro };      // swap: a cut that is past its edge-on swap
   };
   let readyDone;
   const impl = { jumpTo: () => Promise.resolve(), slotRect: () => null, refresh: () => {} };
@@ -391,6 +391,424 @@
     return api;
   };
 
+  /* ---- the same light, painted INTO the wall canvas (pinned book) ----
+     The DOM version above is a multiply group with live masks over a canvas that repaints on every frame of a page turn: the
+     whole stack was re-blended each frame and was the entire frame cost on large screens. Here the group is composed in a
+     scratch canvas with the same arithmetic (far canopy at its opacity + the species branch, the sun pools cut out, one tint,
+     one multiply) and drawn onto the wall, so the stage's light is ONE opaque canvas: no blend mode, no mask, no extra layer. */
+  const mapStore = {};
+  const mapScale = () => Math.min(PHONE_ASSET() ? 2 : 1.5, window.devicePixelRatio || 1);
+  const mapOf = name => {
+    const key = name + (PHONE_ASSET() ? '|m' : '');
+    const e = mapStore[key] || (mapStore[key] = { im: null, p: null, img: null });
+    if (!e.p) e.p = (e.img ? Promise.resolve(e.img) : maskURL(name).then(u => (u ? new Promise((res, rej) => {
+      // (same request mode as the loader's and as a CSS mask: one fetch, one cache entry)
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async'; im.onload = () => res(im); im.onerror = rej; im.src = u;
+    }) : null))).then(im => {
+      if (!im) return null;
+      e.img = im;
+      // Drawn as an ImageBitmap: decoded once, off the main thread, never larger than it is shown (a map straight from an
+      // <img> was decoded again inside the first frame that drew it: one 40 ms frame in every page turn)
+      const w0 = im.naturalWidth, h0 = im.naturalHeight;
+      const k = Math.min(1, mapScale() * Math.max(innerWidth * 1.24 / w0, innerHeight * 1.24 / h0));
+      const done = bm => { e.im = bm || im; return e.im; };
+      if (!window.createImageBitmap) return (im.decode ? im.decode().then(() => done(null), () => done(null)) : done(null));
+      const opt = k < 0.92 ? { resizeWidth: Math.round(w0 * k), resizeHeight: Math.round(h0 * k), resizeQuality: 'high' } : undefined;
+      return (opt ? createImageBitmap(im, opt) : createImageBitmap(im)).then(done, () => done(null));
+    }).catch(() => null);
+    return e;
+  };
+  // a branch two pages away: its bitmap is released (the fetched image stays, so it comes back without the network)
+  const dropMap = name => {
+    const e = mapStore[name + (PHONE_ASSET() ? '|m' : '')];
+    if (!e || !e.im || !e.img) return;
+    if (e.im !== e.img && e.im.close) e.im.close();
+    e.im = null; e.p = null;
+  };
+  const makeCanvasLight = (host, geo, changed) => {
+    const box = div('fd-light fd-light--cv');
+    host.insertBefore(box, host.firstChild);
+    const wall = document.createElement('canvas'); wall.className = 'fd-wall'; wall.setAttribute('aria-hidden', 'true'); box.appendChild(wall);
+    const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; return { cv, c: cv.getContext('2d'), key: '' }; };
+    let S = mk(), SB = mk();                 // the shade group of the open page; of the page arriving (during a turn only)
+    const Fk = mk(), Tn = mk();              // the flecks, and their small colour field
+    // While a page turns the leaves stand still. The light of the page being left (S, as it stood at rest) and of the page
+    // arriving (SB, composed once on the turn's first frame) then cross-fade with the flood: a frame of the turn is two
+    // multiply blits. At rest the leaves drift and the group is composed from the maps on every drift frame.
+    const st = {
+      shade: [162, 140, 159], o: 0.74, fleck: [255, 255, 255], fo: 0.85, farO: CONFIG.farOpacity,
+      cur: null, old: null, xt0: 0, sun: 0, dark: 0, pool: null, holes: null,
+      near: [0, 0, 0, 0], far: [0, 0, 0], fl: [0, 0, 0], kin: null, fr: [0, 0, 0, 0, 0], li: 1, still: false
+    };
+    const farE = mapOf('far'), fleckE = mapOf('fleck');
+    [farE, fleckE].forEach(e => e.p.then(changed));
+    const XF = 300;
+    const xk = () => (st.old ? clamp((performance.now() - st.xt0) / XF) : 1);
+    const fit = (q, w, h) => { if (q.cv.width !== w || q.cv.height !== h) { q.cv.width = w; q.cv.height = h; q.key = ''; } };
+    // one light map on its layer box (inset -12 %, cover, centred, origin 6 % 4 %), under the layer's CSS-style transform list
+    // (`lay`: into a canvas that IS the layer box, for the layers that drift by transform at rest)
+    const put = (c, g, im, tf, lay) => {
+      const LW = g.SW * 1.24, LH = g.SH * 1.24, ox = LW * 0.06, oy = LH * 0.04;
+      c.setTransform(g.s, 0, 0, g.s, 0, 0);
+      if (lay) c.translate(ox, oy);
+      else c.translate(-0.12 * g.SW - (1 - st.li) * g.SW * 0.03 + ox, -0.12 * g.SH - (1 - st.li) * g.SH * 0.02 + oy);
+      tf(c, LW, LH);
+      c.translate(-ox, -oy);
+      const k = Math.max(LW / im.width, LH / im.height), w = im.width * k, h = im.height * k;
+      c.drawImage(im, (LW - w) / 2, (LH - h) / 2, w, h);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+    };
+    const nearTf = (q, noDrift) => (c, LW, LH) => {
+      if (q) c.translate((q[0] || 0) / 100 * LW, (q[1] || 0) / 100 * LH);
+      if (!noDrift) {
+        c.translate(st.near[0] / 100 * LW + st.near[2], st.near[1] / 100 * LH);
+        c.rotate(st.near[3] * Math.PI / 180);
+      }
+      if (q && q[2]) { c.translate(0.88 * LW, 0); c.scale(-1, 1); }
+      if (q && q[3]) { c.translate(0, 0.92 * LH); c.scale(1, -1); }
+      if (q && q[4] && q[4] !== 1) c.scale(q[4], q[4]);
+    };
+    const farTf = (c, LW, LH) => c.translate(st.far[0] / 100 * LW + st.far[2], st.far[1] / 100 * LH);
+    const flTf = (c, LW, LH) => c.translate(st.fl[0] / 100 * LW + st.fl[2], st.fl[1] / 100 * LH);
+    const n2 = v => v.toFixed(2);
+    const pose = q => (q ? q.join() : '');
+    const nearKey = e => e.name + pose(e.pose) + (e.e.im ? 1 : 0);
+    // The flecks cover a twentieth of the page: every pass of theirs is clipped to the cells of a coarse grid that hold a
+    // fleck (found once from the map), so their cost follows the flecks, not the page.
+    let cells = null, cellKey = '', cellPath = null;
+    const cellsOf = im => {
+      const GW = 64, GH = Math.max(8, Math.round(GW * im.height / im.width));
+      const cv = document.createElement('canvas'); cv.width = GW; cv.height = GH;
+      const x = cv.getContext('2d', { willReadFrequently: true });
+      let d;
+      try { x.drawImage(im, 0, 0, GW, GH); d = x.getImageData(0, 0, GW, GH).data; } catch (e) { return { GW: 1, GH: 1, runs: [[0, 0, 1]] }; }
+      const on = new Uint8Array(GW * GH), wide = new Uint8Array(GW * GH);
+      for (let i = 0; i < GW * GH; i++) on[i] = d[i * 4 + 3] > 0 ? 1 : 0;
+      for (let y = 0; y < GH; y++) for (let xx = 0; xx < GW; xx++) {
+        let v = 0;
+        for (let dy = -1; dy <= 1 && !v; dy++) for (let dx = -1; dx <= 1 && !v; dx++) { const X = xx + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < GW && Y < GH && on[Y * GW + X]) v = 1; }
+        wide[y * GW + xx] = v;
+      }
+      const runs = [];
+      for (let y = 0; y < GH; y++) for (let xx = 0; xx < GW; xx++) if (wide[y * GW + xx]) { const x0 = xx; while (xx < GW && wide[y * GW + xx]) xx++; runs.push([x0, y, xx]); }
+      return { GW, GH, runs };
+    };
+    const fleckClip = (g, im) => {
+      if (!cells) cells = cellsOf(im);
+      const key = `${g.fw}x${g.fh}|${st.fl.map(n2).join()}|${n2(st.li)}`;
+      if (key === cellKey) return cellPath;
+      cellKey = key;
+      const LW = g.SW * 1.24, LH = g.SH * 1.24, k = Math.max(LW / im.width, LH / im.height), w = im.width * k * g.s, h = im.height * k * g.s;
+      const X0 = g.s * (-0.12 * g.SW - (1 - st.li) * g.SW * 0.03 + st.fl[0] / 100 * LW + st.fl[2] + (LW - im.width * k) / 2);
+      const Y0 = g.s * (-0.12 * g.SH - (1 - st.li) * g.SH * 0.02 + st.fl[1] / 100 * LH + (LH - im.height * k) / 2);
+      const path = new Path2D();
+      cells.runs.forEach(([x0, y, x1]) => {
+        const ax = Math.max(0, Math.floor(X0 + x0 / cells.GW * w) - 1), ay = Math.max(0, Math.floor(Y0 + y / cells.GH * h) - 1);
+        const bx = Math.min(g.fw, Math.ceil(X0 + x1 / cells.GW * w) + 1), by = Math.min(g.fh, Math.ceil(Y0 + (y + 1) / cells.GH * h) + 1);
+        if (bx > ax && by > ay) path.rect(ax, ay, bx - ax, by - ay);
+      });
+      return (cellPath = path);
+    };
+    // one page's shade group into scratch `q`: the far canopy at its opacity + the species branch (two while a new branch
+    // fades in), the sun pools cut out, one tint. sp = { farO, cur, old, k1, sun, holes, shade }
+    const bake = (q, g, sp) => {
+      fit(q, g.fw, g.fh);
+      const farOn = farE.im && sp.farO > 0.003, oldOn = sp.old && sp.old.e.im && sp.k1 < 1, curOn = sp.cur && sp.cur.e.im;
+      const key = [sp.farO.toFixed(3), curOn ? nearKey(sp.cur) : '', oldOn ? nearKey(sp.old) + sp.k1.toFixed(3) : '', sp.sun.toFixed(3), sp.holes ? sp.holes._key : '',
+        st.near.map(n2).join(), st.far.map(n2).join(), st.li.toFixed(3), farOn ? 1 : 0, sp.shade.join()].join('|');
+      if (key === q.key) return;
+      q.key = key;
+      const x = q.c;
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      x.clearRect(0, 0, g.fw, g.fh);
+      if (farOn) { x.globalAlpha = sp.farO; put(x, g, farE.im, farTf); }
+      if (oldOn) { x.globalAlpha = 1 - sp.k1; put(x, g, sp.old.e.im, nearTf(sp.old.pose)); }
+      if (curOn) { x.globalAlpha = oldOn ? sp.k1 : 1; put(x, g, sp.cur.e.im, nearTf(sp.cur.pose)); }
+      const H = sp.holes;
+      if (H && sp.sun > 0.003) {
+        // (only the part of the small pool map that holds pools is stretched over the page)
+        const b = H._bb || [0, 0, H.width, H.height], kx = g.fw / H.width, ky = g.fh / H.height;
+        x.globalCompositeOperation = 'destination-out'; x.globalAlpha = sp.sun;
+        x.drawImage(H, b[0], b[1], b[2], b[3], b[0] * kx, b[1] * ky, b[2] * kx, b[3] * ky);
+      }
+      // (the maps are black with alpha = density: source-atop swaps the colour and keeps the alpha, at a fraction of source-in's cost)
+      x.globalCompositeOperation = 'source-atop'; x.globalAlpha = 1; x.fillStyle = rgb(sp.shade); x.fillRect(0, 0, g.fw, g.fh);
+      x.globalCompositeOperation = 'source-over';
+    };
+    /* At rest (phones) the leaves drift on the compositor: the far canopy, the species branch and the flecks are each baked
+       ONCE per page pose (the size of the layer box, pose and tint included), handed to the compositor as a still picture
+       and moved by a CSS transform at display rate; the wall canvas then holds the wall alone and is not repainted while the
+       page rests. (Pictures, not canvases: a canvas that is a layer of its own is copied on every frame by a software
+       compositor.) The arithmetic is the canvas path's: far (at its opacity) + branch as one group, multiplied onto the wall
+       at the page's opacity; the sun pools are a patch of the unshaded wall laid over the group (w*m*(1-h) + w*h is the same
+       as cutting h out of the shade); the flecks above, quiet inside a shade pool; the plate's cream margin is painted on
+       the wall and clips the group and the flecks. Until a page's three pictures are encoded and decoded (a few hundred ms,
+       once per page) the page rests as before, repainted with its leaves. */
+    const R = { on: false, tmp: mk(), patch: mk(), tk: '', sk: '', cache: new Map(), busy: false, el: null, mounted: '' };
+    const rs = div('fd-rs'), rf = div('fd-rf');
+    R.patch.cv.className = 'fd-patch'; R.patch.cv.setAttribute('aria-hidden', 'true');
+    box.append(rs, R.patch.cv, rf);
+    const restBase = () => !st.still && !st.old && !st.kin && st.li === 1 && st.fr[0] === st.fr[1] && (st.fr[0] === 0 || st.fr[0] === 1)
+      && !!(farE.im && fleckE.im && st.cur && st.cur.e.im);
+    // the three pictures the open page needs: [key, map, transform, colour]
+    const restSpec = g => {
+      const sz = Math.round(g.fw * 1.24) + 'x' + Math.round(g.fh * 1.24), none = () => {};
+      return [['far|' + st.shade.join() + '|' + sz, farE.im, none, st.shade],
+        [nearKey(st.cur) + '|' + st.shade.join() + '|' + sz, st.cur.e.im, nearTf(st.cur.pose, true), st.shade],
+        ['fl|' + st.fleck.join() + '|' + sz, fleckE.im, none, st.fleck]];
+    };
+    const restMake = (g, [key, im, tf, color]) => {
+      const lw = Math.round(g.fw * 1.24), lh = Math.round(g.fh * 1.24), q = R.tmp, e = { key, img: null, url: '', at: -1e9, wait: false };
+      R.cache.set(key, e); R.busy = true;
+      const fail = () => { R.busy = false; e.dead = true; };
+      try {
+        fit(q, lw, lh);
+        const x = q.c;
+        x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+        x.clearRect(0, 0, lw, lh);
+        put(x, g, im, tf, true);
+        x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgb(color); x.fillRect(0, 0, lw, lh);
+        x.globalCompositeOperation = 'source-over';
+        q.cv.toBlob(bl => {
+          if (!bl) { fail(); return; }
+          e.url = URL.createObjectURL(bl);
+          const el = new Image(); el.alt = ''; el.decoding = 'sync'; el.draggable = false; el.setAttribute('aria-hidden', 'true');
+          el.src = e.url;
+          (el.decode ? el.decode() : new Promise((res, rej) => { el.onload = res; el.onerror = rej; })).then(() => { e.img = el; e.at = performance.now(); R.busy = false; changed(); }, fail);
+        }, 'image/png');
+      } catch (err) { fail(); }
+      // (a handful of pages' pictures are kept; the oldest go)
+      if (R.cache.size > 10) for (const [k, o] of R.cache) { if (R.cache.size <= 10) break; if (o.img && !(R.mounted.includes(k))) { URL.revokeObjectURL(o.url); R.cache.delete(k); } }
+    };
+    // true when the open page's three pictures are ready to be shown in this frame; else it gets them going, one at a time
+    const restReady = () => {
+      const g = geo(), spec = restSpec(g), now = performance.now();
+      let ok = true;
+      for (const sp of spec) {
+        const e = R.cache.get(sp[0]);
+        if (!e) { ok = false; if (!R.busy) restMake(g, sp); continue; }
+        if (e.dead || !e.img) { ok = false; continue; }
+        // (a picture that has been off the page for a while is decoded again before it is shown)
+        if (!R.mounted.includes(sp[0]) && now - e.at > 400) {
+          ok = false;
+          if (!e.wait) { e.wait = true; e.img.decode().then(() => { e.at = performance.now(); e.wait = false; changed(); }, () => { e.wait = false; e.dead = true; }); }
+        }
+      }
+      return ok ? spec : null;
+    };
+    const restMove = () => {
+      if (!R.el) return;
+      const g = geo(), LW = g.SW * 1.24, LH = g.SH * 1.24;
+      const tk = [st.near, st.far, st.fl].map(a => a.map(v => v.toFixed(3)).join()).join('|') + '|' + LW.toFixed(1);
+      if (tk === R.tk) return;
+      R.tk = tk;
+      R.el[1].style.transform = `translate3d(${(st.near[0] / 100 * LW + st.near[2]).toFixed(2)}px,${(st.near[1] / 100 * LH).toFixed(2)}px,0) rotate(${st.near[3].toFixed(4)}deg)`;
+      R.el[0].style.transform = `translate3d(${(st.far[0] / 100 * LW + st.far[2]).toFixed(2)}px,${(st.far[1] / 100 * LH).toFixed(2)}px,0)`;
+      R.el[2].style.transform = `translate3d(${(st.fl[0] / 100 * LW + st.fl[2]).toFixed(2)}px,${(st.fl[1] / 100 * LH).toFixed(2)}px,0)`;
+    };
+    // mounts the page's pictures, sets the group's styles and lays the patch from the wall in `c`
+    const restSync = (c, g, spec) => {
+      const mk3 = spec.map(sp => sp[0]).join('\n');
+      if (mk3 !== R.mounted) {
+        R.mounted = mk3;
+        R.el = spec.map(sp => R.cache.get(sp[0]).img);
+        rs.replaceChildren(R.el[0], R.el[1]); rf.replaceChildren(R.el[2]);
+        R.sk = ''; R.tk = '';
+      }
+      const q = st.cur.pose, P = st.pool && st.dark > 0.003 ? st.pool : null, mcss = Math.round(g.margin * g.s) * g.SW / g.fw;
+      const clip = st.fr[0] === 1 ? `inset(${mcss.toFixed(3)}px)` : 'none';
+      const mask = P ? `radial-gradient(ellipse ${Math.max(1, P.rx).toFixed(1)}px ${Math.max(1, P.ry).toFixed(1)}px at ${P.x.toFixed(1)}px ${P.y.toFixed(1)}px, rgba(0,0,0,${(1 - st.dark).toFixed(3)}) 0, rgba(0,0,0,${(1 - st.dark).toFixed(3)}) 60%, #000 100%)` : 'none';
+      const sk = [st.o.toFixed(3), st.farO.toFixed(3), st.fo.toFixed(3), clip, mask, pose(q)].join('|');
+      if (sk !== R.sk) {
+        R.sk = sk;
+        rs.style.opacity = st.o.toFixed(3); R.el[0].style.opacity = st.farO.toFixed(3);
+        rs.style.clipPath = rf.style.clipPath = clip;
+        rf.style.opacity = st.fo.toFixed(3);
+        rf.style.webkitMaskImage = rf.style.maskImage = mask;
+        R.el[1].style.transformOrigin = `${6 + (q ? q[0] || 0 : 0)}% ${4 + (q ? q[1] || 0 : 0)}%`;
+      }
+      // the sun pools: the unshaded wall, as much of it as the pools lift
+      const H = st.holes, pc = R.patch;
+      if (H && st.sun > 0.003) {
+        const b = H._bb || [0, 0, H.width, H.height], kx = g.fw / H.width, ky = g.fh / H.height;
+        const x0 = Math.max(0, Math.floor(b[0] * kx)), y0 = Math.max(0, Math.floor(b[1] * ky));
+        const x1 = Math.min(g.fw, Math.ceil((b[0] + b[2]) * kx)), y1 = Math.min(g.fh, Math.ceil((b[1] + b[3]) * ky));
+        const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
+        fit(pc, w, h);
+        const x = pc.c;
+        x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'copy'; x.globalAlpha = 1;
+        x.drawImage(c.canvas, x0, y0, w, h, 0, 0, w, h);
+        x.globalCompositeOperation = 'destination-in'; x.globalAlpha = st.sun;
+        x.drawImage(H, b[0], b[1], b[2], b[3], b[0] * kx - x0, b[1] * ky - y0, b[2] * kx, b[3] * ky);
+        x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+        const cs = pc.cv.style;
+        cs.left = (x0 / g.fw * 100).toFixed(4) + '%'; cs.top = (y0 / g.fh * 100).toFixed(4) + '%';
+        cs.width = (w / g.fw * 100).toFixed(4) + '%'; cs.height = (h / g.fh * 100).toFixed(4) + '%';
+        cs.display = '';
+      } else pc.cv.style.display = 'none';
+      R.tk = ''; restMove();
+    };
+    const side = q => ({ farO: q.farO, cur: { name: q.near, pose: q.pose || null, e: mapOf(q.near) }, old: null, k1: 1, sun: q.holes ? q.sun : 0, holes: q.holes || null, shade: q.shade });
+    const api = {
+      box, wall, canvas: true,
+      species(name, instant, p) {
+        if (st.cur && st.cur.name === name) { st.cur.pose = p || null; return; }
+        const e = mapOf(name);
+        st.old = st.cur && !instant ? st.cur : null; st.xt0 = performance.now();
+        st.cur = { name, pose: p || null, e };
+        if (!e.im) e.p.then(changed);
+      },
+      frame(wa, wb, x, y, R) {
+        if (!isFinite(x) || !isFinite(y) || !isFinite(R)) wb = wa;
+        st.fr = wa === wb ? [wa, wa, 0, 0, 0] : [wa, wb, x, y, R];
+      },
+      colors(shadeRGB, o, fleckRGB, fo, farO = CONFIG.farOpacity) { st.shade = shadeRGB; st.o = o; st.fleck = fleckRGB; st.fo = fo; st.farO = farO; },
+      pool(p, sun, dark, holes) { st.pool = p || null; st.sun = holes ? sun : 0; st.dark = p ? dark : 0; st.holes = holes || null; },
+      drift(T, y, lean, gust) {
+        const g = 1 + 1.2 * gust;
+        st.near = [Math.sin(T * 0.33 + 1) * 2.5 * g + Math.cos(y / 1300) * 0.9, Math.cos(T * 0.27) * 1.6 * g + Math.sin(y / 900) * 1.1, -lean * 12, Math.sin(T * 0.41 + 0.6) * 0.8 * g];
+        const dx = -(Math.sin(T * 0.33 + 1) * 3.5 * g * 0.6 + Math.cos(y / 1300) * 0.5), dy = -(Math.cos(T * 0.27) * 2.0 * g * 0.6 + Math.sin(y / 900) * 0.6);
+        st.far = [dx, dy, lean * 6]; st.fl = [dx, dy, lean * 6];
+        if (R.on) restMove();
+      },
+      // the page rests (nothing but the drift moves): the leaves go on as layers; any other state paints them into the wall
+      rest(want) {
+        R.spec = want && restBase() ? restReady() : null;
+        const on = !!R.spec;
+        if (on !== R.on) { R.on = on; box.classList.toggle('is-rest', on); }
+        return on;
+      },
+      get layered() { return R.on; },
+      kindleSet(color, o, x, y, rIn, rOut) {
+        const a = rIn * 0.8, b = Math.max(a + 2, rIn * 1.05), c = Math.max(b, rOut * 0.82), d = Math.max(c + 2, rOut);
+        st.kin = o > 0 && b < rOut ? { color, o, x, y, a, b, c, d } : null;
+      },
+      leafIn(v) { st.li = v; },
+      // true while a page turns (the leaves stand still); false frees the two page lights
+      still(on) {
+        if (on === st.still) return;
+        st.still = on;
+        if (!on) {
+          // the arriving page's light becomes the open page's (same pose: the first frame at rest composes nothing)
+          if (st.x && st.x.k > 0.5) { const t = S; S = SB; SB = t; }
+          st.x = null; SB.cv.width = SB.cv.height = 1; SB.key = '';
+        } else if (R.on) { R.on = false; box.classList.remove('is-rest'); }
+      },
+      // the turn itself: the light of page A (being left) and of page B (arriving), each { id, shade, o, farO, near, pose,
+      // holes, sun }, cross-fading by k. Their branches are fetched here if they are not in yet.
+      cross(A0, B0, k) {
+        if (!st.x || st.x.ia !== A0.id || st.x.ib !== B0.id) {
+          st.x = { ia: A0.id, ib: B0.id, A: side(A0), B: side(B0), oa: A0.o, ob: B0.o, k };
+          [st.x.A, st.x.B].forEach(q => { if (!q.cur.e.im) q.cur.e.p.then(changed); });
+        }
+        st.x.k = k;
+      },
+      // maps wanted soon (the neighbouring pages' branches) are fetched and decoded ahead; branches further away are let go
+      warm(names) {
+        names.forEach(n => mapOf(n));
+        const keep = new Set(names.concat(st.cur ? [st.cur.name] : [], st.old ? [st.old.name] : [], st.x ? [st.x.A.cur.name, st.x.B.cur.name] : []));
+        L.forEach(q => { if (!keep.has(q.near)) dropMap(q.near); });
+      },
+      busy: () => !!st.old && xk() < 1,
+      key() {
+        const k = st.kin, f = st.fr, P = st.pool;
+        return [st.still && st.x ? `x${st.x.ia}>${st.x.ib}:${st.x.k.toFixed(3)}${st.x.A.cur.e.im ? 1 : 0}${st.x.B.cur.e.im ? 1 : 0}` : '', st.shade.join(), st.o.toFixed(3), st.fleck.join(), st.fo.toFixed(3), st.farO.toFixed(3), st.cur ? nearKey(st.cur) : '', st.old ? xk().toFixed(3) : '',
+          st.sun.toFixed(3), st.dark.toFixed(3), st.holes ? st.holes._key : '', P && st.dark > 0 ? `${P.x | 0},${P.y | 0},${P.rx | 0},${P.ry | 0}` : '', R.on ? 'rest' : st.near.map(n2).join() + '|' + st.far.map(n2).join(),
+          k ? `${k.color}${k.o.toFixed(2)},${k.x | 0},${k.y | 0},${k.a | 0},${k.d | 0}` : '', f[0] === f[1] ? f[0] : f.map(v => v | 0).join(), st.li.toFixed(3), farE.im ? 1 : 0, fleckE.im ? 1 : 0].join('|');
+      },
+      // paints the leaf light over the wall that `c` already holds
+      paint(c) {
+        const g = geo();
+        if (R.on && !(restBase() && R.spec)) { R.on = false; box.classList.remove('is-rest'); }
+        if (R.on) {
+          // (the cream margin of a plate lies over the gutter shade and the pools as well: here it goes straight onto the wall)
+          if (st.fr[0] === 1) {
+            const m = Math.round(g.margin * g.s), ring = new Path2D();
+            ring.rect(0, 0, g.fw, g.fh); ring.rect(m, m, g.fw - 2 * m, g.fh - 2 * m);
+            c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = CONFIG.cream; c.fill(ring, 'evenodd');
+          }
+          restSync(c, g, R.spec); return;
+        }
+        fit(Fk, g.fw, g.fh);
+        /* shade: far canopy + species branch as one group, the sun pools cut out, one tint, one multiply */
+        const k1 = xk();
+        if (st.old && k1 >= 1) st.old = null;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalCompositeOperation = 'multiply';
+        if (st.still && st.x) {
+          const X = st.x;
+          bake(S, g, X.A); bake(SB, g, X.B);       // (S is already there from the page at rest; SB is composed before the flood starts)
+          if (X.k < 0.998) { c.globalAlpha = X.oa * (1 - X.k); c.drawImage(S.cv, 0, 0); }
+          if (X.k > 0.002) { c.globalAlpha = X.ob * X.k; c.drawImage(SB.cv, 0, 0); }
+        } else {
+          bake(S, g, { farO: st.farO, cur: st.cur, old: st.old, k1, sun: st.sun, holes: st.holes, shade: st.shade });
+          c.globalAlpha = st.o; c.drawImage(S.cv, 0, 0);
+        }
+        c.globalCompositeOperation = 'source-over';
+        /* sunflecks, every pass clipped to the cells that hold one. Quiet inside a shade pool. Where the new colour kindles
+           (between the front and the kindle radius) the flecks ARE the new colour: they are recoloured through a small
+           colour field (1/8 of the wall), never drawn twice, so no pale rim can show around a kindled fleck */
+        if (fleckE.im && st.fo * st.li > 0.003) {
+          const x = Fk.c, k = st.kin, P = st.pool && st.dark > 0.003 ? st.pool : null;
+          const fpk = st.fl.map(n2).join(), clipP = fleckClip(g, fleckE.im);
+          const fk = [st.fleck.join(), fpk, st.li.toFixed(3), k ? `${k.color}${k.o.toFixed(2)},${k.x | 0},${k.y | 0},${k.a | 0},${k.d | 0}` : '', P ? `${st.dark.toFixed(3)},${P.x | 0},${P.y | 0},${P.rx | 0},${P.ry | 0}` : ''].join('|');
+          if (fk !== Fk.key) {
+            Fk.key = fk;
+            x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+            x.save(); x.clip(clipP);
+            x.clearRect(0, 0, g.fw, g.fh);
+            put(x, g, fleckE.im, flTf);
+            x.globalCompositeOperation = 'source-atop';
+            if (!k) { x.fillStyle = rgb(st.fleck); x.fillRect(0, 0, g.fw, g.fh); }
+            else {
+              const K = 8, tw = Math.ceil(g.fw / K), th = Math.ceil(g.fh / K), t = Tn.c, ts = tw / g.SW;
+              fit(Tn, tw, th);
+              t.setTransform(1, 0, 0, 1, 0, 0); t.globalAlpha = 1; t.globalCompositeOperation = 'source-over'; t.fillStyle = rgb(st.fleck); t.fillRect(0, 0, tw, th);
+              const X = k.x * ts, Y = k.y * ts, d = Math.max(1, k.d * ts), at = v => clamp(v * ts / d), col = hex(k.color), ko = k.o.toFixed(3);
+              const gr = t.createRadialGradient(X, Y, 0, X, Y, d);
+              gr.addColorStop(0, rgb(col, 0)); gr.addColorStop(at(k.a), rgb(col, 0)); gr.addColorStop(Math.max(at(k.a), at(k.b)), rgb(col, ko));
+              gr.addColorStop(Math.max(at(k.b), at(k.c)), rgb(col, ko)); gr.addColorStop(1, rgb(col, 0));
+              t.fillStyle = gr; t.fillRect(0, 0, tw, th);
+              x.drawImage(Tn.cv, 0, 0, tw, th, 0, 0, tw * K, th * K);
+            }
+            x.restore();
+            if (P) {
+              x.globalCompositeOperation = 'destination-out';
+              x.setTransform(g.s, 0, 0, g.s, 0, 0); x.translate(P.x, P.y); x.scale(Math.max(1, P.rx), Math.max(1, P.ry));
+              const gr = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+              gr.addColorStop(0, `rgba(0,0,0,${st.dark.toFixed(3)})`); gr.addColorStop(0.6, `rgba(0,0,0,${st.dark.toFixed(3)})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+              x.fillStyle = gr; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill();
+              x.setTransform(1, 0, 0, 1, 0, 0);
+            }
+            x.globalCompositeOperation = 'source-over';
+          }
+          // (a kindled fleck is the new wall colour at nearly full strength, whatever the page's own fleck opacity)
+          const fa = k ? lerp(st.fo, Math.max(st.fo, 0.94), k.o) : st.fo;
+          c.save(); c.clip(clipP);
+          c.globalAlpha = fa * st.li; c.drawImage(Fk.cv, 0, 0);
+          c.restore();
+        }
+        /* the cream page margin lies over the leaf light; between paper and a plate it follows the colour front */
+        const f = st.fr;
+        if (f[0] > 0.003 || f[1] > 0.003) {
+          const m = Math.round(g.margin * g.s), ring4 = new Path2D();
+          ring4.rect(0, 0, g.fw, g.fh); ring4.rect(m, m, g.fw - 2 * m, g.fh - 2 * m);
+          c.globalAlpha = 1;
+          if (f[0] === f[1]) { c.globalAlpha = f[0]; c.fillStyle = CONFIG.cream; }
+          else {
+            const cr = hex(CONFIG.cream), gr = c.createRadialGradient(f[2] * g.s, f[3] * g.s, f[4] * 0.70 * g.s, f[2] * g.s, f[3] * g.s, f[4] * 0.90 * g.s);
+            gr.addColorStop(0, rgb(cr, f[1])); gr.addColorStop(1, rgb(cr, f[0]));
+            c.fillStyle = gr;
+          }
+          c.fill(ring4, 'evenodd');
+        }
+        c.globalAlpha = 1;
+      },
+      destroy() { box.remove(); }
+    };
+    return api;
+  };
+
   // text pool geometry from the layout boxes of a page's type (offsets, so entrance transforms do not move the pool)
   const layoutBox = (el, host) => {
     if (el.offsetWidth === undefined) {
@@ -464,13 +882,13 @@
     if (x1 - x0 >= b.w * 0.8 || b.w < 220) out.push(b);
     return out;
   };
-  const holesOf = (items, host) => {
+  const holesOf = (items, host, asCanvas) => {
     const hw = host.clientWidth, hh = host.clientHeight;
     const rects = [];
     (items || []).filter(Boolean).forEach(el => lineBoxes(el, host).forEach(r => rects.push(r)));
-    if (!rects.length || !hw || !hh) return '';
+    if (!rects.length || !hw || !hh) return asCanvas ? null : '';
     const K = 8, W0 = Math.ceil(hw / K), H0 = Math.ceil(hh / K);
-    const key = `${W0}x${H0}:` + rects.map(r => `${r.x | 0},${r.y | 0},${r.w | 0},${r.h | 0}`).join(';');
+    const key = (asCanvas ? 'cv:' : '') + `${W0}x${H0}:` + rects.map(r => `${r.x | 0},${r.y | 0},${r.w | 0},${r.h | 0}`).join(';');
     if (holeCache.has(key)) return holeCache.get(key);
     const cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
     const c = cv.getContext('2d');
@@ -487,12 +905,25 @@
         c.fill();
       });
     };
+    if (holeCache.size > 48) holeCache.clear();
+    if (asCanvas) {
+      // the pools themselves, opaque on a clear canvas (the inverse of the CSS mask): the canvas light cuts them out of its
+      // shade with destination-out, which is the same product of (1 - pool) as below
+      c.fillStyle = '#000'; draw(true);
+      cv._key = key;
+      // where the pools are, in the small map's own px (pool + its whole feather), so the light stretches only that part
+      let bx0 = W0, by0 = H0, bx1 = 0, by1 = 0;
+      rects.forEach(r => { const e = 9 + 22 * 1.5 + 22 * 3.2; bx0 = Math.min(bx0, (r.x - e) / K); by0 = Math.min(by0, (r.y - e) / K); bx1 = Math.max(bx1, (r.x + r.w + e) / K); by1 = Math.max(by1, (r.y + r.h + e) / K); });
+      bx0 = clamp(Math.floor(bx0), 0, W0); by0 = clamp(Math.floor(by0), 0, H0); bx1 = clamp(Math.ceil(bx1), bx0 + 1, W0); by1 = clamp(Math.ceil(by1), by0 + 1, H0);
+      cv._bb = [bx0, by0, bx1 - bx0, by1 - by0];
+      holeCache.set(key, cv);
+      return cv;
+    }
     c.fillStyle = '#000'; c.fillRect(0, 0, W0, H0);
     c.globalCompositeOperation = 'destination-out';
     draw(true);
     let url = '';
     try { url = cv.toDataURL('image/png'); } catch (e) {}
-    if (holeCache.size > 48) holeCache.clear();
     holeCache.set(key, url);
     return url;
   };
@@ -628,9 +1059,16 @@
     const setScroll = y => { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else { window.scrollTo(0, y); sY = window.scrollY; } };
 
     /* --- layers --- */
-    const light = makeLight(stage, { withWall: true });
-    const wctx = light.wall.getContext('2d');
+    // the pinned book paints its leaf light into the wall canvas (the fallback maps keep the DOM layers: they need extra masks)
+    const CV_LIGHT = !FALLBACK_LIGHT;
+    let LAYERS = Q.has('layers') ? Q.get('layers') !== '0' : PHONE;        // (?layers=0 / 1: debug)
+    let dbgHold = false;
+    // (measurement hooks: switch the resting light between layers and wall, stop the drift where it is)
+    FDBook.debug = { layers: v => { LAYERS = !!v; kick(); }, hold: v => { dbgHold = !!v; }, w0: v => { W0.off = !v; }, get fast() { return fast; }, get bakeMs() { return +bakeMs.toFixed(2); }, get layered() { return !!light.layered; } };
+    const light = CV_LIGHT ? makeCanvasLight(stage, () => ({ SW, SH, s: fdpr, fw, fh, margin }), () => { lastWall = ''; kick(); }) : makeLight(stage, { withWall: true });
+    const wctx = light.wall.getContext('2d', CV_LIGHT ? { alpha: false } : undefined);
     const GS = 4, gcv = document.createElement('canvas'), gctx = gcv.getContext('2d');     // the flood's soft passes, 1/GS of the wall
+    const acv = document.createElement('canvas'), actx = acv.getContext('2d');             // ... gathered here, and laid on the wall in one stretch
     const cast = document.createElement('canvas'); cast.className = 'fd-cast'; cast.setAttribute('aria-hidden', 'true');
     const turn = div('fd-turn');
     const canvas = document.createElement('canvas'); canvas.className = 'fd-pack';
@@ -646,6 +1084,9 @@
     const inFront = k => k <= 18 || k >= 54;
     const degOfK = k => (k <= 18 ? k * 5 : (k - 72) * 5);
     const kOfDeg = d => ((Math.round(d / 5) % 72) + 72) % 72;
+    // NEVER THE BACK: the -90 deg edge frame (55) shows a third of the back label. Edge-on is always drawn from the +90 deg
+    // frame (19: front claims and plain foil), in both directions, in the whip and while a cut waits
+    const EDGE_K = 18;
     const pad2 = n => String(n).padStart(2, '0');
     const seqList = f => { const s = A.seq && A.seq[f]; return new Set(((Array.isArray(s) ? s : (s && s.frames) || [])).map(n => n - 1).filter(inFront)); };
     const dirOf = d => (d.endsWith('/') ? d : d + '/');
@@ -675,9 +1116,9 @@
     const SPARSE = new Set([0, 15, 40, 65, 90]);
     CONFIG.flavors.forEach((f, fi) => {
       const hk = kOfDeg(SUN.heroDeg);
-      const pass0 = new Set([0, 18, 54, hk, kOfDeg(SUN.heroDeg + 5), kOfDeg(SUN.heroDeg - 5)]);
+      const pass0 = new Set([0, 18, hk, kOfDeg(SUN.heroDeg + 5), kOfDeg(SUN.heroDeg - 5)]);
       for (let k = 0; k < 72; k++) {
-        if (!have[fi].has(k)) continue;
+        if (!have[fi].has(k) || k === 54) continue;      // (frame 55, the -90 deg edge, shows the back label: never fetched, never drawn)
         const d = Math.abs(degOfK(k));
         // whip frames: every 5 deg near the hold (every 10 deg on phones and slow networks, plus +-5), every 10 deg beyond
         // phones and slow networks get a sparse set (weight budget: 3.5 MB for the whole phone scroll)
@@ -782,6 +1223,10 @@
     // past the gates, so the cut that follows never waits (one coarse frame, ~25 KB)
     const prefetch = to => {
       const fb = clamp(to - 1, 0, N - 1), ks = [kOfDeg(holdDeg(to)), 0];
+      // ... and the target's own foil edge (13 KB): if the cut has to wait edge-on, it waits as the flavour it is turning into
+      const ek = EDGE_K;
+      const ei = frames[fb][ek] ? -1 : jobs.findIndex(j => !j.hd && j.f === fb && j.k === ek);
+      if (ei >= 0) run(jobs.splice(ei, 1)[0]);
       for (const k of ks) {
         if (frames[fb][k]) return;
         const i = jobs.findIndex(j => !j.hd && j.f === fb && j.k === k);
@@ -793,7 +1238,9 @@
     else if (document.readyState === 'complete') setTimeout(startLoading, 30); else on(window, 'load', () => setTimeout(startLoading, 30), { once: true });
     setTimeout(startLoading, 1200);
     // the reader's first move opens the gate; HD for the other flavours follows once the coarse set is in
-    const openGate = g => { if (gate < g) { gate = g; if (started) pump(); } };
+    const openGate = g => { if (gate < g) { gate = g; if (started) pump(); warmLight(); } };
+    // the leaf branches of the pages next to the open one are decoded ahead of the turn (never on the first screen)
+    const warmLight = () => { if (CV_LIGHT && gate >= 1 && !FROZEN) { const p = book.cut ? book.cut.to : restIdx; light.warm([p - 1, p, p + 1].filter(i => i >= 0 && i <= 5).map(i => L[i].near)); } };
 
     // the flat front still: a last resort when a flavour's turntable is not in yet. Drawn only once it is decoded.
     const frontStill = f => {
@@ -854,7 +1301,7 @@
         return { x: r.x + (r.w - w) / 2, y: r.y, w, h };
       });
       pools = cur.text.map(t => poolOf(t, stage));
-      holes = cur.holes.map((list, p) => (L[p].pool === 'sun' ? holesOf(list, stage) : ''));
+      holes = cur.holes.map((list, p) => (L[p].pool === 'sun' ? holesOf(list, stage, CV_LIGHT) : ''));
       tboxes = cur.holes.map((list, p) => (L[p].pool === 'shade' ? list.flatMap(n => lineBoxes(n, stage)) : null));
       far.forEach(sec => sec.classList.remove('is-near'));
       maxH = Math.max(...slots.map(s => s.h)); maxW = maxH * 0.75;
@@ -871,8 +1318,8 @@
       fdpr = Math.min(PHONE ? 2 : 1.5, window.devicePixelRatio || 1);
       if (PHONE) fdpr = Math.min(fdpr, Math.sqrt(1e6 / Math.max(1, SW * SH)));
       const sw = Math.round(SW * fdpr), sh = Math.round(SH * fdpr);
-      if (sw !== fw || sh !== fh) { fw = light.wall.width = sw; fh = light.wall.height = sh; gcv.width = Math.ceil(sw / GS); gcv.height = Math.ceil(sh / GS); }
-      packDirty = true; lastWall = ''; lastCast = ''; lastPack = '';
+      if (sw !== fw || sh !== fh) { fw = light.wall.width = sw; fh = light.wall.height = sh; gcv.width = acv.width = Math.ceil(sw / GS); gcv.height = acv.height = Math.ceil(sh / GS); }
+      packDirty = true; lastWall = ''; lastCast = ''; lastPack = ''; W0.key = W0.pend = '';
       planHd();
     };
 
@@ -932,12 +1379,12 @@
 
     /* --- pack canvas: cross-blend by fractional angle, smear + squeeze in the whip, a glint at the edge-on swap --- */
     let lastPack = '', shim = -1;                        // shim 0..1 = a band of light crossing the pack while a step waits for frames
-    const drawPack = (f, deg, dirSign) => {
+    const drawPack = (f, deg, dirSign, held) => {
       const a = clamp(deg, -90, 90);
       // the two loaded frames around the angle (the set may be sparse): dissolve between them, hold whole frames
       const sharp = Math.abs(a) <= 32;
       const kf = a / 5, i0 = Math.floor(kf + 1e-6);
-      const at = i => frames[f][((i % 72) + 72) % 72];
+      const at = i => frames[f][i === -18 ? EDGE_K : ((i % 72) + 72) % 72];
       let lo = i0, hi = i0 + 1;
       while (lo > -18 && !at(lo)) lo--;
       while (hi < 18 && !at(hi)) hi++;
@@ -961,7 +1408,9 @@
       const k0 = lo;
       const whip = sstep(62, 88, Math.abs(a));
       const glint = sstep(80, 90, Math.abs(a));
-      const key = `${f}|${k0}|${frac.toFixed(3)}|${whip > 0.02 || fore !== 1 ? a.toFixed(1) : ''}|${A0 ? A0.src : ''}|${B0 ? B0.src : ''}|${cw}|${shim.toFixed(3)}`;
+      // a pack that waits edge-on stands still: one whole frame, no smear, no cross-blend
+      if (held) { B0 = null; frac = 0; }
+      const key = `${f}|${k0}|${frac.toFixed(3)}|${whip > 0.02 || fore !== 1 ? a.toFixed(1) : ''}|${A0 ? A0.src : ''}|${B0 ? B0.src : ''}|${cw}|${shim.toFixed(3)}|${held ? 'h' + (held.tint || '') : ''}`;
       if (key === lastPack && !packDirty) return A0;
       if (!A0) return null;                                 // nothing decoded for this flavour yet: keep what is on screen
       lastPack = key; packDirty = false;
@@ -969,9 +1418,13 @@
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, cw, ch);
       const sx = lerp(1, 0.92, sstep(72, 90, Math.abs(a))) * fore;
-      const smear = whip * cw * 0.014 * (dirSign || 1);
+      const smear = held ? 0 : whip * cw * 0.014 * (dirSign || 1);
       const put = (im, alpha, dx) => { ctx.globalAlpha = alpha; ctx.drawImage(im, (cw - cw * sx) / 2 + dx, 0, cw * sx, ch); };
-      if (whip > 0.02) {
+      if (held) {
+        put(A0, 1, 0);
+        // the target's own edge is not in either: the edge that waits is a silhouette in the target page's deep colour
+        if (held.tint) { ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 0.82; ctx.fillStyle = held.tint; ctx.fillRect(0, 0, cw, ch); ctx.globalCompositeOperation = 'source-over'; }
+      } else if (whip > 0.02) {
         put(A0, 1, -smear); put(A0, 0.5, 0); put(A0, 0.34, smear);
         if (B0 && B0 !== A0) put(B0, frac * 0.6, 0);
       } else {
@@ -1069,12 +1522,13 @@
     // per-flavour front character: [harmonic, amplitude] x 8, radius easing power, gravity pull, wave shape
     const FRONT = [
       { h: [[2, .08], [3, .06], [5, .04], [4, .03], [7, .02], [9, .012], [11, .008], [13, .006]], pow: 1.0, grav: 0, shape: 0, seed: 5.1 },   // back to paper
-      { h: [[3, .15], [2, .06], [5, .035], [4, .03], [7, .018], [9, .012], [11, .008], [13, .005]], pow: 1.35, grav: 0.05, shape: 0, seed: 0.7 },  // melon: slow, thick, 3 lobes
-      { h: [[5, .085], [3, .07], [7, .055], [2, .04], [9, .03], [4, .02], [11, .016], [13, .008]], pow: 0.8, grav: 0, shape: 1, seed: 2.6 },   // watermelon: quick, broad soft tongues (never a jagged map)
-      { h: [[9, .058], [5, .05], [14, .034], [3, .045], [2, .03], [7, .022], [19, .014], [23, .008]], pow: 0.95, grav: -0.04, shape: 0, seed: 4.5 },  // apricot: uneven soft rays of sun (round tips, never a badge)
+      { h: [[3, .15], [2, .06], [5, .035], [4, .03], [7, .018], [9, .012], [11, .008], [13, .005]], pow: 1.35, grav: -0.2, shape: 0, seed: 0.7 },  // melon: slow, thick, 3 lobes, rising from the opening like warm air
+      { h: [[2, .15], [5, .06], [3, .045], [7, .035], [9, .02], [4, .015], [11, .01], [13, .006]], pow: 0.8, grav: 0, shape: 1, seed: 2.6, still: 1 },   // watermelon: quick, bursts in two broad lobes (never a jagged map)
+      { h: [[9, .058], [5, .05], [14, .034], [3, .045], [2, .03], [7, .022], [19, .014], [23, .008]], pow: 0.95, grav: 0, sweep: 0.16, shape: 0, seed: 4.5 },  // apricot: uneven soft rays (round tips, never a badge), swept along the sun's own direction
       { h: [[2, .07], [3, .075], [5, .035], [4, .03], [7, .02], [6, .015], [9, .01], [11, .008]], pow: 1.15, grav: 0.34, shape: 0, seed: 6.4 },   // plum: heavy, pulled down
       { h: [[2, .09], [3, .07], [5, .045], [4, .03], [7, .022], [9, .014], [11, .01], [13, .006]], pow: 1.05, grav: -0.08, shape: 0, seed: 8.3 }   // cream: an even bloom
     ];
+    const SUN_A = Math.atan2(SUN.y, SUN.x);
     const wave = (shape, x) => {
       const s = Math.sin(x);
       if (shape === 1) return Math.sign(s) * Math.pow(Math.abs(s), 2.4) * 1.25;       // fingers
@@ -1084,23 +1538,35 @@
     const radial = (F, a, r) => {
       let w = 0;
       const env = 0.45 + 0.55 * clamp(r * 3);
-      for (let i = 0; i < F.h.length; i++) w += F.h[i][1] * wave(F.shape, F.h[i][0] * a + F.seed * (i + 1) * 1.37 + r * (i % 2 ? -2.6 : 2.1));
-      return (1 + w * env) * (1 + F.grav * Math.sin(a) * clamp(r * 2.2));
+      // (`still`: the leading harmonic keeps its direction while the front grows, so its lobes read as lobes, not as a swirl;
+      //  `sweep`: the front runs further along the SUN vector, the way the light itself falls across the page)
+      for (let i = 0; i < F.h.length; i++) w += F.h[i][1] * wave(F.shape, F.h[i][0] * a + F.seed * (i + 1) * 1.37 + (F.still && !i ? 0 : r * (i % 2 ? -2.6 : 2.1)));
+      const lean = F.grav * Math.sin(a) + (F.sweep ? F.sweep * Math.cos(a - SUN_A) : 0);
+      return (1 + w * env) * (1 + lean * clamp(r * 2.2));
     };
     // the front's radius in stage px (the wall canvas, the fleck kindle and the margin frame all follow the same one)
     const frontGeom = (to, r, em) => {
       const F = FRONT[to];
       const farD = Math.hypot(Math.max(em.x, SW - em.x), Math.max(em.y, SH - em.y));
-      const Rmax = farD / (1 - 0.34 - Math.abs(F.grav) * 0.6) * 1.03;
+      const Rmax = farD / (1 - 0.34 - (Math.abs(F.grav) + (F.sweep || 0)) * 0.6) * 1.03;
       return { Rmax, R: 14 + (Rmax - 14) * Math.pow(r, F.pow) };
     };
     let lastWall = '';
+    // a resting page whose leaves are repainted into the wall (no layers): the wall under them (plate, pools, gutter) is
+    // kept, so a drift frame is one copy and the leaves, not the whole wall again
+    const W0 = { cv: null, c: null, key: '', pend: '' };
     const drawWall = (from, to, r, em, poolMix, tp = 0) => {
-      const key = `${from}|${to}|${r.toFixed(4)}|${em.x | 0}|${em.y | 0}|${fw}|${poolMix.toFixed(3)}|${tp.toFixed(3)}`;
-      if (key === lastWall) return;
+      const k0 = `${from}|${to}|${r.toFixed(4)}|${em.x | 0}|${em.y | 0}|${fw}x${fh}|${poolMix.toFixed(3)}|${tp.toFixed(3)}`;
+      const key = k0 + (CV_LIGHT ? '#' + light.key() : '');
+      if (key === lastWall) return false;
       lastWall = key;
       const c = wctx, s = fdpr, m = Math.round(margin * s);
       c.setTransform(1, 0, 0, 1, 0, 0);
+      if (CV_LIGHT && !W0.off && W0.key === k0 && W0.cv && W0.cv.width === fw && W0.cv.height === fh) {
+        c.globalAlpha = 1; c.globalCompositeOperation = 'copy'; c.drawImage(W0.cv, 0, 0); c.globalCompositeOperation = 'source-over';
+        light.paint(c); if (light.busy()) forceFrames = Math.max(forceFrames, 2);
+        return true;
+      }
       c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
       c.fillStyle = CONFIG.cream; c.fillRect(0, 0, fw, fh);
       const done = r >= 1, idle = r <= 0;
@@ -1142,7 +1608,11 @@
         c.lineJoin = 'round';
         // light runs ahead of the front: the new colour spills over the old wall as a wide smooth glow. It is drawn small
         // (1/GS) from a blurred shadow and scaled up, like the front itself, whose edge is therefore soft, never a vector cut.
+        // All of it (the glows, the satellite pools, the front) is one colour laid over itself: the passes are gathered at 1/GS
+        // and stretched over the wall ONCE (five full-size stretches per frame were most of a flood frame's cost).
         const gw = gcv.width, gh = gcv.height;
+        actx.setTransform(1, 0, 0, 1, 0, 0); actx.globalCompositeOperation = 'source-over'; actx.globalAlpha = 1;
+        actx.clearRect(0, 0, gw, gh);
         const soft = (sigma, alpha) => {
           gctx.setTransform(1, 0, 0, 1, 0, 0);
           gctx.shadowColor = 'transparent'; gctx.shadowBlur = 0; gctx.shadowOffsetX = 0;
@@ -1153,8 +1623,8 @@
             gctx.setTransform(1 / GS, 0, 0, 1 / GS, -gw * 2, 0);
           } else gctx.setTransform(1 / GS, 0, 0, 1 / GS, 0, 0);
           gctx.fill(path);
-          c.globalAlpha = alpha;
-          c.drawImage(gcv, 0, 0, gw, gh, 0, 0, gw * GS, gh * GS);
+          actx.setTransform(1, 0, 0, 1, 0, 0); actx.globalAlpha = alpha;
+          actx.drawImage(gcv, 0, 0);
         };
         // the light arrives ahead of its source: a feather of ~10 % of the page, then a nearer glow, then the front
         soft(Math.max(70, SW * 0.085) * s * gk, 0.42 * (0.5 + 0.5 * settle));
@@ -1169,10 +1639,10 @@
           const on = clamp((R - dist * 0.42) / (dist * 0.12)) * clamp((dist * 1.12 - R) / (dist * 0.1) + 1);
           if (on <= 0) continue;
           const rr = (11 + 17 * ((d * 0.37) % 1)) * s * (PHONE ? 0.8 : 1) * (0.6 + 0.4 * on);
-          c.save(); c.translate(X + Math.cos(a) * dist, Y + Math.sin(a) * dist); c.rotate(ang); c.scale(1.45, 1);
-          const g = c.createRadialGradient(0, 0, rr * 0.4, 0, 0, rr);
+          actx.setTransform(1 / GS, 0, 0, 1 / GS, 0, 0); actx.translate(X + Math.cos(a) * dist, Y + Math.sin(a) * dist); actx.rotate(ang); actx.scale(1.45, 1);
+          const g = actx.createRadialGradient(0, 0, rr * 0.4, 0, 0, rr);
           g.addColorStop(0, rgb(wc, on.toFixed(3))); g.addColorStop(1, rgb(wc, 0));
-          c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(0, 0, rr, 0, 7); c.fill(); c.restore();
+          actx.globalAlpha = 1; actx.fillStyle = g; actx.beginPath(); actx.arc(0, 0, rr, 0, 7); actx.fill();
         }
         // the front itself is light, not a shape: while it is young its edge is graded over ~10 % of the page (4 sigma) and
         // only tightens as the page fills; it is never a vector cut and never carries an outline
@@ -1181,6 +1651,7 @@
         soft(sigF * 2.2 * s, 0.5);
         soft(sigF * s, 1);
         c.globalAlpha = 1;
+        c.drawImage(acv, 0, 0, gw, gh, 0, 0, gw * GS, gh * GS);
         c.save();
         c.clip(path);
         // inside, the light is strongest where it comes from: the wall glows toward the emitter (the pack's opening)
@@ -1260,12 +1731,23 @@
         c.restore();
       };
       pool(from, 1 - poolMix); pool(to, poolMix);
+      if (CV_LIGHT && (done || idle) && !light.layered && !FROZEN) {
+        // (kept from the second repaint of the same wall on: only a page that rests and drifts pays for the copy)
+        if (W0.pend === k0) {
+          if (!W0.cv) { W0.cv = document.createElement('canvas'); W0.c = W0.cv.getContext('2d', { alpha: false }); }
+          if (W0.cv.width !== fw || W0.cv.height !== fh) { W0.cv.width = fw; W0.cv.height = fh; }
+          W0.c.globalCompositeOperation = 'copy'; W0.c.drawImage(light.wall, 0, 0); W0.key = k0;
+        } else W0.pend = k0;
+      } else if (W0.cv && light.layered) { W0.cv.width = W0.cv.height = 1; W0.key = W0.pend = ''; }
+      if (CV_LIGHT) { light.paint(c); if (light.busy()) forceFrames = Math.max(forceFrames, 2); }
+      return true;
     };
 
     /* --- time, input, state --- */
     let T = 0, lastNow = 0, uShown = book.u, leanT = 0, lean = 0, gust = 0, nextGust = 9, gustAt = -99;
     let visible = true, running = false, raf = 0, lastU = -1, forceFrames = 4, crunchAt = -9, lastDeg = 0;
-    let driftT = 0, driftAt = 0, dA = [0, 0, 0, 0];
+    let driftT = 0, driftAt = 0, dA = [0, 0, 0, 0], fEma = 16.7;
+    let calmKey = '', calmAt = 0, fast = false, fails = 0, slowAt = 0, bakeMs = 12;
     let intro = null, leanKey = '', leanLim = [-10, 10];  // intro: {t0, k}
     const chips = [];
     const kick = () => { forceFrames = Math.max(forceFrames, 2); if (!running) loop(); };
@@ -1293,6 +1775,12 @@
       const sa = typeOn(from, u), sb = typeOn(to, u);
       const own = sb > sa ? to : from, strength = Math.max(sa, sb);
       light.pool(pools[own], L[own].pool === 'sun' ? strength * sunOf(own) : 0, L[own].pool === 'shade' ? strength : 0, holes[own]);
+      // a page turn on the clock: the two pages' own lights cross-fade with the flood (see makeCanvasLight)
+      if (CV_LIGHT && (step || book.cut)) {
+        light.still(true);
+        const sideOf = p => ({ id: p, shade: hex(L[p].shade), o: L[p].o, farO: farOf(p), near: L[p].near, pose: poseOf(p), holes: holes[p] || null, sun: L[p].pool === 'sun' ? sunOf(p) : 0 });
+        light.cross(sideOf(from), sideOf(to), k);
+      } else if (CV_LIGHT) light.still(false);
       // sunflecks first: the new colour kindles in the flecks ahead of the front
       if (G) {
         const far = Math.hypot(Math.max(em.x, SW - em.x), Math.max(em.y, SH - em.y));
@@ -1345,7 +1833,13 @@
         const tgt = slots[cut.to];
         const box = lerpBox(cut.box, tgt, easeInOut(k));
         const deg = k < s ? lerp(cut.deg, dir * 90, easeIn2(k / s)) : lerp(-dir * 90, holdDeg(cut.to), easeOut3((k - s) / (1 - s)));
-        pack = { box, f: k < s ? fa : fb, deg, lift: Math.sin(Math.PI * k) * 14, squash: 0 };
+        // held edge-on: the edge that waits is the TARGET flavour's own (its edge frame is fetched with the landing frame);
+        // until that is in, a silhouette in the target's deep colour. Never the old flavour's foil on the new wall.
+        let held = null, fNow = k < s ? fa : fb;
+        if (cut.hold0 && !cut.ok && fa !== fb) {
+          if (frames[fb][EDGE_K]) { fNow = fb; held = {}; } else held = { tint: toHex(mix(L[cut.to].deep, L[cut.to].wall, 0.25)) };
+        }
+        pack = { box, f: fNow, deg, lift: Math.sin(Math.PI * k) * 14, squash: 0, held };
         if (k >= s && !cut.em) { cut.em = emitterOf(box); crunchSwap(); }
         // (flood: its own clock from the swap; after a hold it goes on from where the hold left it)
         const rb = clamp((k - s + 0.05) / (1 - s - 0.02)), rb0 = 0.05 / (1 - s - 0.02), rh = Math.max(rb0, cut.rh || 0);
@@ -1390,7 +1884,7 @@
         book.intro = clamp(ms / CONFIG.introMs);
         if (intro.k == null && ms >= CONFIG.introMs) { intro = null; book.intro = 1; root.classList.remove('fd-intro'); }
       }
-      if (light._li !== leafIn) { light._li = leafIn; light.box.style.setProperty('--leaf-in', leafIn.toFixed(3)); }
+      if (light._li !== leafIn) { light._li = leafIn; if (CV_LIGHT) light.leafIn(leafIn); else light.box.style.setProperty('--leaf-in', leafIn.toFixed(3)); }
 
       /* idle life at rest: breath (cross-blended frames), lean toward the cursor, crunch squash */
       // breath: a 5 s cycle. The turn itself stays on whole frames at rest (a held half-dissolve would ghost the label),
@@ -1404,23 +1898,31 @@
       const crunchSq = cr < 1 ? Math.sin(cr * Math.PI) * 0.04 : 0;
       const dir = Math.sign(deg - lastDeg) || 1; lastDeg = deg;
       shim = waiting ? ((performance.now() - waiting.t0) / 900) % 1 : -1;
-      const img = drawPack(pack.f, deg, dir);
+      const img = drawPack(pack.f, deg, dir, pack.held || null);
       const sq = pack.squash + introSq + crunchSq;
       place(pack.box, sq, dropY, breath);
 
       /* light, wall, shadow */
       const poolMix = applyLight(fl.from, fl.to, fl.r, em, false, pu);
-      drawWall(fl.from, fl.to, fl.r, em, poolMix, 1 - clamp((pu / E0 - 0.5) / 0.7));
-      const kk = sstep(0.05, 0.9, fl.r);
-      const dusk = PHONE ? 1.08 : 1.4;                                             // Слива is dusk: longer shadows (a phone has no wall beside the pack for them)
-      const long = lerp(fl.from === 4 ? dusk : 1, fl.to === 4 ? dusk : 1, kk);
-      drawCast(img, deg, pack.lift + introLift, pack.box.h, mix(L[fl.from].deep, L[fl.to].deep, kk), long, sq, cut ? 0 : typeOn(0, u) * clamp(1 - Math.abs(deg - SUN.heroDeg) / 25));
-      // the leaf light stands still while a page turns (the big masked layers are not re-composited under the flood and the
-      // whip), and drifts at 30 fps at rest: it moves a fraction of a pixel per frame
+      // the leaf light stands still while a page turns (its two posed maps stay cached under the flood and the whip), and drifts at 30 fps at rest: it moves a fraction of a pixel per frame
       const nowD = performance.now();
+      // The page rests when nothing but the drift has moved for a fifth of a second. A resting page's leaves are layers that
+      // drift on the compositor at display rate (LAYERS: phones, where a repaint of the wall per drift frame is what a slow
+      // CPU cannot afford); elsewhere the wall is repainted with them: every frame when that is cheap, else at 30 fps or less.
+      const calmK = `${cut ? 'c' : ''}${step ? 's' : ''}${waiting ? 'w' : ''}${intro ? 'i' : ''}|${pu.toFixed(4)}|${fl.from}|${fl.to}|${fl.r.toFixed(4)}|${poolMix.toFixed(3)}|${SW}x${SH}`;
+      if (calmK !== calmKey) { calmKey = calmK; calmAt = nowD; }
+      const calm = !cut && !step && !waiting && !intro && !FROZEN && (fl.r <= 0 || fl.r >= 1) && nowD - calmAt > 200;
+      const layered = CV_LIGHT && light.rest(LAYERS && calm);
+      // (display rate only where a repaint is cheap: under 4 ms on this thread, which a canvas drawn on the GPU is and a
+      // software canvas is not, and only while the page holds its frames; three failed tries and it stays at 30 fps)
+      if (calm && !layered) {
+        if (fast && (bakeMs > 5 || (fEma > 19 && nowD - calmAt > 900))) { fast = false; fails++; slowAt = nowD + 8000 * (1 << fails); }
+        else if (!fast && fails < 3 && bakeMs < 4 && fEma < 17.3 && nowD > slowAt && nowD - calmAt > 600) fast = true;
+      }
       if (step || cut) { driftAt = nowD; light.drift(dA[0], dA[1], dA[2], dA[3]); }      // (same pose: only a new branch's own pose is applied)
-      else if (FROZEN || nowD - driftAt >= 30) {
-        const dtD = driftAt ? Math.min(0.1, (nowD - driftAt) / 1000) : 0;
+      // (a device that cannot hold 60 fps gets fewer drift frames, so its page turns and taps keep their time)
+      else if (FROZEN || layered || nowD - driftAt >= (fast ? 0 : fEma > 40 ? 120 : fEma > 25 ? 66 : 30)) {
+        const dtD = driftAt && !dbgHold ? Math.min(0.1, (nowD - driftAt) / 1000) : 0;
         driftT += dtD;
         // stepped book: the scroll offset jumps from page to page and a gust may have ended under the turn; the light
         // glides to its new pose over about a second instead of jumping there at rest
@@ -1428,6 +1930,12 @@
         driftAt = nowD; dA = [FROZEN ? T : driftT, dA[1] + (scrollPos() - dA[1]) * ease, dA[2] + (lean * restK - dA[2]) * (STEP && dtD ? Math.min(1, ease * 4) : 1), dA[3] + (gust - dA[3]) * (STEP && dtD ? Math.min(1, ease * 4) : 1)];
         light.drift(dA[0], dA[1], dA[2], dA[3]);
       }
+      const tW = performance.now();
+      if (drawWall(fl.from, fl.to, fl.r, em, poolMix, 1 - clamp((pu / E0 - 0.5) / 0.7)) && calm && !layered) bakeMs += (performance.now() - tW - bakeMs) * 0.1;
+      const kk = sstep(0.05, 0.9, fl.r);
+      const dusk = PHONE ? 1.08 : 1.4;                                             // Слива is dusk: longer shadows (a phone has no wall beside the pack for them)
+      const long = lerp(fl.from === 4 ? dusk : 1, fl.to === 4 ? dusk : 1, kk);
+      drawCast(img, deg, pack.lift + introLift, pack.box.h, mix(L[fl.from].deep, L[fl.to].deep, kk), long, sq, cut ? 0 : typeOn(0, u) * clamp(1 - Math.abs(deg - SUN.heroDeg) / 25));
       // on the last page PAGES' own cell shadow takes over as the pack lands (its --f-land runs tf 0.50-0.60)
       const ck = cut ? clamp((performance.now() - cut.t0) / cut.ms) : 0;
       const tfc = cut ? (cut.to === 5 ? 0.5 + 0.1 * sstep(0.8, 1, ck) : cut.from === 5 ? 0.6 - 0.1 * sstep(0, 0.2, ck) : 0) : u - E[4];
@@ -1517,7 +2025,7 @@
            over to native scrolling for the pages below, and take the reader back in on the way up. --- */
     const STEP_MS = { fwd: 1150, land: 1250, back: 1000, wait: 1500 };
     let jumpSeq = 0, restIdx = 0, step = null, waiting = null, queued = 0, pendingJump = null, settleTimer = 0, snapAnim = null;
-    let touching = false, swapSeen = pageOf(book.u), thudDone = false, fromBelow = false, inputAt = -1e9;
+    let touching = false, swapSeen = pageOf(book.u), thudDone = false, fromBelow = false, inputAt = -1e9, wasBelow = false, enterHold = false;
     const cancelSnap = () => { if (snapAnim) { snapAnim.dead = true; snapAnim = null; } };
     const tweenScroll = (y, dur, done) => {
       cancelSnap();
@@ -1583,6 +2091,7 @@
       kick();
     };
     const arrive = () => {
+      warmLight();
       if (locked()) return;
       const q = queued, pj = pendingJump; queued = 0; pendingJump = null;
       syncScroll();
@@ -1608,7 +2117,8 @@
     const onScroll = () => {
       if (!lenis) sY = window.scrollY;
       if (STEP) {
-        if (sY > y5() + 1) { fromBelow = true; if (!locked()) restIdx = 5; }
+        if (sY > y5() + 1) { fromBelow = true; wasBelow = true; if (!locked()) restIdx = 5; }
+        else if (wasBelow) { wasBelow = false; enterHold = true; }
         clearTimeout(settleTimer); settleTimer = setTimeout(settle, 140);
       } else openGate(1);
       kick();
@@ -1621,17 +2131,32 @@
          gesture is (a) the first event after 170 ms of quiet whose |delta| RISES sharply against the decaying stream, or
          (b) a wheel notch: after 220 ms of quiet, a full-size delta that has not decayed, or (c) anything after 700 ms of
          quiet. Everything else belongs to the gesture that is running, and that one has already turned its page. */
-      let wheelAt = -1e9, wAcc = 0, wUsed = false, wNative = false, wPrev = 0;
+      let wheelAt = -1e9, wAcc = 0, wUsed = false, wNative = false, wPrev = 0, wMin = 1e9, wRise = 0;
       on(window, 'wheel', e => {
         if (e.ctrlKey || overlay(e)) return;
         const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
         const now = performance.now(), gap = now - wheelAt, ad = Math.abs(dy), flip = wPrev > 0 && dy * wAcc < 0 && ad >= 4;
-        const fresh = gap > 700
+        let fresh = gap > 700
           || (gap > 170 && (ad > wPrev * 1.6 + 3 || flip))
           || (gap > 220 && ad >= 40 && ad >= wPrev * 0.98);
+        // (d) a second swipe that begins inside the first one's inertia tail, with no quiet gap at all: three events in a
+        // row that keep rising and stand above twice the tail's lowest delta. Only once the first swipe's page has turned.
+        if (!fresh && wUsed && !locked() && dy * wAcc > 0) {
+          wRise = ad > wMin * 2 + 6 && ad >= wPrev ? wRise + 1 : 0;
+          if (wRise >= 3) fresh = true;
+        } else if (!fresh) wRise = 0;
+        wMin = fresh ? ad : Math.min(wMin, ad);
+        if (fresh) wRise = 0;
         wheelAt = now; wPrev = ad;
         if (ad > 0) inputAt = now;
         if (fresh) { wAcc = 0; wUsed = false; wNative = false; if (!locked()) syncScroll(); }
+        // Back in the book from the pages below: the last page (the buy page) holds until the wheel that brought the reader
+        // in has really stopped (half a second of quiet, or it turns round). A wheel that is simply still spinning, regrips and
+        // busy-machine gaps included, does not walk the reader straight past the buy page.
+        if (enterHold) {
+          if (gap > 500 || dy > 0 || restIdx !== 5) enterHold = false;
+          else if (inBook()) { if (e.cancelable) e.preventDefault(); wUsed = true; return; }
+        }
         if (!inBook()) { wUsed = true; return; }                       // the pages below scroll natively; a stream that began there turns no page
         if (wNative) return;
         if (restIdx === 5 && dy > 0 && !locked() && !wUsed) { wNative = true; return; }   // the last page hands over to native scrolling
@@ -1715,7 +2240,8 @@
       // what the pack can land on: its hold frame, the front frame, or (a turntable that never arrives) the decoded flat still
       const landed = () => !!(frames[fb][kOfDeg(holdDeg(to))] || frames[fb][0] || (book.cut && book.cut.hold0 && performance.now() - book.cut.hold0 > 1500 && frontStill(fb)));
       if (!landed()) {
-        jobs.forEach(j => { if (j.f === fb && !j.hd && (j.k === 0 || j.k === kOfDeg(holdDeg(to)))) j.pass = -2; });
+        const ek = EDGE_K;
+        jobs.forEach(j => { if (j.f === fb && !j.hd && (j.k === 0 || j.k === kOfDeg(holdDeg(to)) || j.k === ek)) j.pass = -2; });
         prefetch(to); startLoading();
       }
       const prev = book.cut; if (prev) prev.done();
@@ -1723,7 +2249,7 @@
       book.cut = { from: cur, to, t0: performance.now(), ms: ms || CONFIG.cutMs, box: p.box, deg: clamp(p.deg, -90, 90), u0: prev && prev.pu != null ? prev.pu : uShown, em: null, done: res, landed, ok: false, hold0: 0 };
       restIdx = to; uShown = REST[to];
       setScroll(yOf(REST[to]));
-      current = fb; trimHd(); pump();
+      current = fb; trimHd(); pump(); warmLight();
       kick();
     });
     impl.place = p => { cancelSnap(); book.cut = null; step = null; waiting = null; measure(); restIdx = p; setScroll(yOf(REST[p])); uShown = REST[p]; kick(); };
@@ -1790,7 +2316,7 @@
     };
     const tick = now => {
       if (!visible || document.hidden) { running = false; return; }
-      const dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now;
+      const dt = Math.min(0.05, (now - lastNow) / 1000); fEma += (Math.min(200, now - lastNow) - fEma) * 0.08; lastNow = now;
       if (!FROZEN) {
         T += dt;
         if (T > nextGust) { gustAt = T; nextGust = T + 8 + Math.random() * 6; }

@@ -141,9 +141,19 @@
     if (phase > 1 || FREEZE >= 0 || !(capped || (items.indexOf(hold) < 0 && frac() >= 1))) return;
     if (!phase) { phase = 2; el.classList.add('fdl--off'); return reveal(160); }
     if (d.hidden) return reveal(0);
-    if (!fullAt) fullAt = api.t.full = now();
-    // on screen for at least 450 ms, so it never flashes: enough for the chip to dry, and the offer is not kept waiting
-    if (p >= 0.999 && now() - shownAt >= 450) exit();
+    if (!fullAt) {
+      fullAt = api.t.full = now();
+      // everything was in before the mark had faded up (a fast connection): no chip, no crunch, the cover dissolves at once
+      if (fullAt - shownAt < 150) { phase = 2; api.t.exit = fullAt; api.t.quick = 1; return reveal(240); }
+    }
+    // The cover is on screen for at least 450 ms so it never flashes. The floor counts from its FIRST PAINT (it paints with
+    // the first HTML, ~0.25 s before the mark fades up), not from the mark: a ready page is not kept waiting behind it.
+    if (p >= 0.999 && now() - Math.min(shownAt, painted()) >= 450) exit();
+  }
+  function painted() {
+    if (api.t.paint) return api.t.paint;
+    var e; try { e = performance.getEntriesByName('first-paint')[0]; } catch (x) {}
+    return e ? (api.t.paint = e.startTime) : shownAt;
   }
 
   /* exit: crunch (squash 4 %, 3-5 crumbs with gravity), then the dissolve */
@@ -153,7 +163,7 @@
     chip.animate([{ transform: 'none' }, { transform: 'scale(1.03,.96)', offset: 0.3 }, { transform: 'scale(.994,1.008)', offset: 0.68 }, { transform: 'none' }],
       { duration: 360, easing: 'cubic-bezier(.3,.7,.4,1)' });
     for (var n = 3 + (Math.random() * 3 | 0), i = 0; i < n; i++) crumb(i, n);
-    setTimeout(function () { reveal(300); }, 70); // the dissolve starts under the crunch: the page and its offer (already painted at full strength under the cover) are there ~0.3 s after the fill
+    setTimeout(function () { reveal(270); }, 50); // the dissolve starts under the crunch: the page and its offer (already painted at full strength under the cover) are there ~0.3 s after the fill
   }
   var SHAPES = ['10% 30%,60% 0,100% 45%,70% 100%,15% 80%', '0 50%,40% 5%,95% 20%,80% 90%,30% 100%', '20% 10%,90% 30%,100% 80%,40% 100%,0 60%'];
   var TONES = ['#FFD98A,#F08A2A', '#FBC25A,#E5661D', '#F7A53A,#C9521A'];

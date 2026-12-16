@@ -133,3 +133,22 @@
    same wash moves under the page's light layer (z -2 inside the isolated host; the light is z -1), at a fifth of the paper. */
 .is-pinned .title::before { content: none; }
 .is-static .fd-host.title::before { z-index: -2; opacity: .36; }
+
+/* Pinned book (round 5): the leaf light is painted INTO the wall canvas (main.js makeCanvasLight): .fd-light--cv holds only
+   the canvas, so the stage's light is one opaque layer with no blend mode and no mask. The .fd-shade / .fd-flecks / .fd-kindle /
+   .fd-frame rules above now serve the static book and the fallback light maps only. */
+
+/* Pinned book at rest (round 6, phones): the leaves leave the wall canvas and drift as three composited pictures, each baked
+   once per page (main.js makeCanvasLight > restSync). .fd-rs = the shade group (far canopy + species branch, one multiply);
+   .fd-patch = the sun pools (the unshaded wall over the group); .fd-rf = the flecks. Shown only while .fd-light.is-rest. */
+.fd-rs, .fd-rf, .fd-patch { position: absolute; visibility: hidden; pointer-events: none; }
+.fd-rs, .fd-rf { inset: 0; }                       /* (no clip of their own: .fd-light clips; a second clip costs a surface) */
+.fd-rs { mix-blend-mode: multiply; }
+.fd-rs > img, .fd-rf > img {
+  position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; max-width: none; display: block;
+  transform-origin: 6% 4%; will-change: transform; backface-visibility: hidden;
+}
+.fd-rf { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.fd-patch { display: block; }
+.fd-light.is-rest > .fd-rs, .fd-light.is-rest > .fd-rf, .fd-light.is-rest > .fd-patch { visibility: visible; }
+.is-static .fd-rs, .is-static .fd-rf, .is-static .fd-patch { display: none; }
