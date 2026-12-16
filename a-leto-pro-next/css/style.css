@@ -1,0 +1,892 @@
+/* Fruit Delice — «Лето хрустит» (a-leto-pro): a sunny picture book. PAGES track.
+   Two modes share one rest layout:
+   - static book (no JS, reduced motion, ?static, landscape phones): title page, four plates, last page, in flow;
+   - html.is-pinned: the same pages stacked in one stage; js/main.js (ENGINE) pins it, draws the light, the walls and
+     the pack; js/pages.js moves the names, lines, prints, heaps and the finale through CSS custom properties.
+   z ladder inside a page: light and walls below 21 (ENGINE) · content 21-29 · pack 30 · things in front of the pack 31-39.
+   UI: 45-60. Footer 46. */
+:root {
+  --cream: #FFF6E0;
+  --cream-2: #FFFAEE;
+  --green: #1E4602;
+  --green-2: #2C6105;
+  --melon: #F2A622;
+  --watermelon: #E3342C;
+  --apricot: #F07423;
+  --plum: #7B3279;
+  --serif: "Alegreya", "Georgia", serif;
+  --sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pad: clamp(20px, 4.2vw, 64px);
+  --shade: 46 28 4;               /* warm shadow rgb (kept for the info layer) */
+  --ring: 0 0 0 3px var(--cream);
+
+  /* the one sun: shadows fall along (--sun-x, --sun-y); ENGINE overwrites both from sun.json */
+  --sun-x: .8;
+  --sun-y: .6;
+  --sun-len: 1;                   /* dusk on the plum plate: 1.4 */
+  --pack-cast-x: .09;             /* pack shadow offset on the wall, in pack heights (sun.json pack_shadow) */
+  --pack-cast-y: .05;
+  --ink-shade: 94 86 112;         /* cool shadow ink on paper */
+  --deep-rgb: var(--ink-shade);   /* a page's shadow colour; every plate sets its own deep hue */
+  /* where the pack sits inside a 3:4 turntable frame (top and bottom insets, fractions of the frame height) */
+  --pk-it: .068;
+  --pk-ib: .052;
+  --margin: clamp(10px, 1.1vw, 18px);          /* the cream page margin around a colour plate */
+  --u: min(1vw, 1.6vh);                        /* stage unit: 1/100 of a 1440x900 design stage */
+  --m: min(1vw, 5.6px);                        /* phone unit: 1/100 of a column of at most 560 px */
+  --gx: max(0px, (100vw - 560px) / 2);         /* phone column gutter on portrait tablets */
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --page-deep: var(--green);
+  --sel-bg: var(--melon);
+  --sel-ink: var(--green);
+  color-scheme: light;
+  scrollbar-color: var(--page-deep) transparent;
+}
+html[data-flavor="melon"]      { --page-deep: #A45500; }
+html[data-flavor="watermelon"] { --page-deep: #9E0608; --sel-bg: var(--cream); --sel-ink: var(--watermelon); }
+html[data-flavor="apricot"]    { --page-deep: #A82E00; }
+html[data-flavor="plum"]       { --page-deep: #45103F; --sel-bg: var(--cream); --sel-ink: var(--plum); }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background-color: var(--cream);
+  color: var(--green);
+  font: 500 1.0625rem/1.5 var(--sans);
+  caret-color: var(--green);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+img { display: block; max-width: 100%; }
+::selection { background: var(--sel-bg); color: var(--sel-ink); }
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--page-deep); border-radius: 10px; border: 3px solid var(--cream); }
+
+/* double ring, cream inside and green outside, so focus reads on cream, amber, red and plum alike; controls only */
+:focus { outline: none; }
+:where(a, button, summary, .btn, .switch__btn, .pill, .sound, .pack-hit):focus-visible {
+  outline: 3px solid var(--green); outline-offset: 3px; box-shadow: var(--ring); border-radius: 999px;
+}
+
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.skip {
+  position: fixed; left: 16px; top: 12px; z-index: 100;
+  padding: 12px 18px; border-radius: 999px; background: var(--green); color: var(--cream);
+  font-weight: 700; text-decoration: none; transform: translateY(-160%);
+  transition: transform .2s var(--ease-out);
+}
+.skip:focus { transform: none; }
+
+.ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- header: logo, sound, buy pill, buy sheet ---------- */
+.top {
+  position: absolute; z-index: 47; left: 0; right: 0; top: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(22px + var(--st)) var(--pad) 0;
+  pointer-events: none;
+}
+.top__logo { position: relative; display: block; border-radius: 12px; pointer-events: auto; }
+.top__logo img { width: auto; height: 62px; }
+.ui {
+  position: fixed; z-index: 50; top: calc(24px + var(--st)); right: calc(var(--pad) + env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; gap: 8px; pointer-events: auto;
+  transition: opacity .3s ease, translate .3s var(--ease-out);
+}
+.ui.is-hidden { opacity: 0; pointer-events: none; translate: 0 -10px; }
+.ui.is-hidden:focus-within { opacity: 1; pointer-events: auto; translate: none; }
+.sound {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 13px;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: rgb(255 246 224 / .94); color: var(--green);
+  font: 700 .875rem/1 var(--sans);
+  box-shadow: calc(var(--sun-x) * 5px) calc(var(--sun-y) * 5px) 10px -4px rgb(var(--deep-rgb) / .45);
+  transition: background-color .2s ease;
+}
+.sound:hover { background: var(--cream-2); }
+.sound__on { display: none; }
+.sound[aria-pressed="true"] .sound__on { display: inline; }
+.sound[aria-pressed="true"] .sound__off { display: none; }
+.sound:active, .btn:active, .finale__cell:active .finale__pack { transform: translateY(1px); }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 0 26px; border-radius: 999px;
+  font: 700 1rem/1 var(--sans); letter-spacing: .005em; text-decoration: none;
+  border: 2px solid transparent; cursor: pointer;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.btn .ico { transition: transform .35s var(--ease-out); }
+.btn--primary, .btn--pill {
+  background: var(--green); color: var(--cream);
+  box-shadow: calc(var(--sun-x) * 8px) calc(var(--sun-y) * 8px) 14px -6px rgb(var(--deep-rgb) / .55);
+}
+.btn--primary:focus-visible, .btn--pill:focus-visible { box-shadow: var(--ring), calc(var(--sun-x) * 8px) calc(var(--sun-y) * 8px) 14px -6px rgb(var(--deep-rgb) / .55); }
+.btn--primary:hover, .btn--pill:hover { background: var(--green-2); }
+.title__cta:hover .ico { transform: translateY(3px); }
+.btn--pill { min-height: 44px; padding: 0 20px; font-size: .9375rem; }
+
+/* shop entries, rendered by pages.js from FD_CONFIG.buy: a link when there is a URL, a muted non-link when there is none */
+.shop {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 24px; border-radius: 999px;
+  font: 700 1rem/1 var(--sans); text-decoration: none; white-space: nowrap;
+  background: var(--green); color: var(--cream); border: 2px solid var(--green);
+  transition: background-color .2s ease, border-color .2s ease;
+}
+.shop .ico { width: 18px; height: 18px; transition: transform .35s var(--ease-out); }
+a.shop:hover { background: var(--green-2); border-color: var(--green-2); }
+a.shop:hover .ico { transform: translate(2px, -2px); }
+.shop--text { min-height: 44px; padding: 0 6px; background: none; border-color: transparent; color: var(--green); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+a.shop--text:hover { background: none; border-color: transparent; text-decoration-thickness: 2.5px; }
+.shop--off { background: none; color: rgb(30 70 2 / .8); border: 1.5px dashed rgb(30 70 2 / .46); cursor: default; }
+.shop--off.shop--text { border-color: transparent; text-decoration: none; }
+
+.sheet {
+  position: fixed; inset: auto; margin: 0; pointer-events: auto;
+  top: calc(78px + var(--st)); right: calc(var(--pad) + env(safe-area-inset-right, 0px));
+  width: min(300px, calc(100vw - 24px)); padding: 20px 20px 18px;
+  border: 0; border-radius: 24px; background: var(--cream-2); color: var(--green);
+  box-shadow: calc(var(--sun-x) * 18px) calc(var(--sun-y) * 18px) 30px -10px rgb(var(--deep-rgb) / .6), 0 0 0 1px rgb(30 70 2 / .08);
+  opacity: 0; translate: 0 -8px;
+  transition: opacity .2s ease, translate .25s var(--ease-out), display .25s allow-discrete, overlay .25s allow-discrete;
+}
+.sheet:popover-open { opacity: 1; translate: none; }
+@starting-style { .sheet:popover-open { opacity: 0; translate: 0 -8px; } }
+.sheet::backdrop { background: none; }
+@supports not selector(:popover-open) {      /* browsers without the popover API: pages.js toggles .is-open */
+  .sheet { display: none; }
+  .sheet.is-open { display: block; opacity: 1; translate: none; z-index: 60; }
+}
+.sheet__title { margin: 0 44px 14px 2px; font: italic 500 1.5rem/1.1 var(--serif); }
+.sheet__list { display: grid; gap: 8px; }
+.sheet__list .shop { width: 100%; }
+.sheet__close {
+  position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; color: var(--green); cursor: pointer;
+}
+.sheet__close:hover { background: rgb(30 70 2 / .08); }
+
+/* ---------- claims and footnote (title page, last page) ---------- */
+.claims { margin: 0; font: 700 .8125rem/1.35 var(--sans); letter-spacing: .05em; text-transform: uppercase; }
+.claims span { white-space: nowrap; }
+/* the separator belongs to the item before it (inside its nowrap box): a wrapped line never starts with a dot */
+.claims span:not(:last-child)::after { content: "\00B7"; margin: 0 .3em 0 .55em; }
+.claims .unit { font: inherit; text-transform: none; letter-spacing: 0; }     /* «50 г»: the unit is never set in capitals */
+.note { margin: 0; font: 500 .78125rem/1.35 var(--sans); }
+
+/* =====================================================================
+   PAGE 0: title page
+   ===================================================================== */
+.title {
+  --ph: max(100svh, 600px);
+  --F: min(11.4vw, 20svh);                               /* h1 size */
+  --t-top: clamp(96px, 12.5svh, 128px);
+  /* the pack's top edge sits 0.34 x-height above the baseline of «хрустит.»: it overlaps the word and never hides it
+     (Alegreya: baseline .7855 em below the top of a .9 line, x-height .452 em); pages.js refines it from the
+     rendered font through --pk-adj */
+  --pk-top: calc(var(--t-top) + var(--F) * .632);
+  /* clear lines for the spill, in the pack frame's own x: right of the CTA and left of the claims, each with 24 px
+     of air plus the overhang of a turned chip */
+  --cl: calc(var(--pad) + 244px - 50vw + var(--H) * .375);
+  --cr: calc(50vw - var(--pad) - 246px + var(--H) * .375);
+  --pk-bottom: calc(var(--ph) * .07);
+  --H: min(calc((var(--ph) - var(--pk-bottom) - var(--pk-top)) / (1 - var(--pk-it) - var(--pk-ib))), 60vw);
+  position: relative; height: var(--ph); overflow: clip;
+  background: linear-gradient(90deg, rgb(94 86 112 / .13), rgb(94 86 112 / .04) 3.2vw, transparent 7vw);   /* recto: the spine is on the left */
+}
+.title::before {   /* the pool of sun the pack stands in. It lies UNDER the leaf light: the pinned book paints it on the wall canvas and switches this one off, the static book moves it under its light layer (both in engine.css) */
+  content: ""; position: absolute; inset: 0; z-index: 20; pointer-events: none;
+  background: radial-gradient(44% 46% at 50% 64%, rgb(255 226 150 / .55), transparent 72%);
+  opacity: var(--t-pool, 1);
+}
+.title__h {
+  position: absolute; z-index: 21; left: 0; right: 0; top: var(--t-top);
+  margin: 0; text-align: center; white-space: nowrap;
+  font: 800 var(--F)/.9 var(--serif); letter-spacing: -.025em;
+}
+/* each word is its own mask (the intro raises the inner span through it) */
+.title__w { display: inline-block; clip-path: inset(-.26em -.12em -.15em -.12em); }
+.title__w > span { display: inline-block; }
+.title__w2 { font-style: italic; }
+.title__stage {
+  position: absolute; left: calc(50% - var(--H) * .375); top: calc(var(--pk-top) - var(--H) * var(--pk-it) + var(--pk-adj, 0px));
+  height: var(--H); width: calc(var(--H) * .75);
+}
+.title__slot { position: absolute; inset: 0; }          /* one 3:4 turntable frame; never transformed */
+.title__pack { position: relative; z-index: 30; width: 100%; height: 100%; object-fit: contain; }
+/* the rendered shadow pass of the same camera, in cool paper ink, falling across the letters and under the pack */
+.title__shadow {
+  position: absolute; z-index: 22; pointer-events: none;
+  left: calc(var(--hs-ox, 0) * -100%); top: calc(var(--hs-oy, 0) * -100%);
+  width: calc(var(--hs-sw, 1) * 100%); height: calc(var(--hs-sh, 1) * 100%);
+  background: rgb(var(--ink-shade)); mix-blend-mode: multiply; opacity: var(--t-sh, .92);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+/* the static book's wall shadow: the pack's own silhouette thrown along the sun as one soft pool. The silhouette is
+   the mask of the inner element and the blur sits on the outer one (a filter runs before its own element's mask, so
+   blurring a masked box leaves the mask's edge hard: that was the grey slab). Off in the pinned book: ENGINE casts it. */
+.title__cast {
+  position: absolute; z-index: 22; inset: 0; pointer-events: none; opacity: 0;
+  mix-blend-mode: multiply; translate: calc(var(--pack-cast-x) * var(--H)) calc(var(--pack-cast-y) * var(--H));
+  filter: blur(calc(var(--H) * .05));
+}
+/* the penumbra of the pack's upper right corner: the wall shadow starts here, down the sun from the top edge, and its
+   soft rim reaches the feet of the letters that stand right of the pack, so the word carries the pack's shade (R4c).
+   Same ink, same multiply and the same fade as the shadow pass; position and size are fractions of the pack frame. */
+.title__slot::before {
+  content: ""; position: absolute; z-index: 22; pointer-events: none;
+  left: calc(70% + var(--pack-cast-x) * 30%); top: calc(2% + var(--pack-cast-y) * 8%); width: 34%; height: 14%;
+  background: radial-gradient(closest-side, rgb(var(--ink-shade) / .46), rgb(var(--ink-shade) / .3) 46%, rgb(var(--ink-shade) / 0));
+  mix-blend-mode: multiply; opacity: var(--t-sh, .92);
+}
+.title__cast i, .plate__cast i, .finale__cast i {
+  position: absolute; inset: 0;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.title__cast i, .finale__cast i { background: rgb(var(--ink-shade)); }
+.plate__cast i { background: rgb(var(--deep-rgb)); }
+.title__spill { position: absolute; inset: 0; pointer-events: none; }
+/* a chip: the span carries position and the sun shadow, the image inside carries the rotation.
+   Positions are fractions of the pack frame, so the spill follows the pack at every size. */
+.chip { position: absolute; left: clamp(var(--xmin, -100vw), var(--x), var(--xmax, 100vw)); top: var(--y); width: var(--w); }
+.chip img { width: 100%; height: auto; rotate: var(--r, 0deg); }
+.chip--1 { --x: -31%; --y: 84%;   --w: 21%; --r: -14deg; }
+.chip--2 { --x: 93%;  --y: 83.5%; --w: 18%; --r: 20deg; }
+.chip--3 { --x: 2%;   --y: 84%;   --w: 20%; --r: 76deg; }
+.chip--4 { --x: 78%;  --y: 86.5%; --w: 16%; --r: -10deg; }
+.chip--5 { --x: 114%; --y: 84.5%; --w: 18%; --r: -62deg; }
+.chip--6 { --x: 101%; --y: 17%;   --w: 15%; --r: -20deg; }
+/* a chip never comes within 24 px of the CTA or of the stamp and its footnote: it tucks in toward the pack instead */
+.chip--1 { --xmin: var(--cl); }
+.chip--3 { --xmin: calc(var(--cl) + 6%); }
+.chip--2, .chip--5 { --xmax: calc(var(--cr) - var(--w)); }
+.chip--4 { --xmax: calc(var(--cr) - var(--w) - 2%); }
+.chip--back { z-index: 24; }
+.chip--lie, .chip--air { z-index: 32; }
+.chip--lie, .chip--back {
+  filter: drop-shadow(calc(var(--sun-x) * 4px) calc(var(--sun-y) * 4px) 2.4px rgb(var(--ink-shade) / .62));
+}
+.chip--air { filter: drop-shadow(calc(var(--sun-x) * 40px) calc(var(--sun-y) * 40px) 20px rgb(var(--ink-shade) / .34)); }
+
+.title__copy { position: absolute; z-index: 33; left: var(--pad); bottom: 11%; width: min(27vw, 380px); }
+.title__lead { margin: 0 0 20px; font: italic 500 clamp(1.375rem, 1.85vw, 1.875rem)/1.24 var(--serif); text-wrap: balance; }
+.title__claims { position: absolute; z-index: 33; right: var(--pad); bottom: 8.5%; width: 212px; text-align: center; }
+.title__claims .claims--strip { display: none; }
+.stamp { display: block; width: 184px; height: 184px; margin: 0 auto 12px; rotate: -8deg; color: var(--green); overflow: visible; }
+.stamp__ring { fill: none; stroke: currentColor; stroke-width: 2; }
+.stamp__ring--in { stroke-width: 1.2; stroke-dasharray: 1.5 4.5; stroke-linecap: round; }
+.stamp__text { font: 700 13.6px var(--sans); fill: currentColor; }
+.stamp__sun circle { fill: currentColor; }
+.stamp__sun path { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; }
+
+/* small laptops and landscape tablets (1024x768): the spill gathers at the pack's base, five chips, nothing near the type */
+@media (min-width: 761px) and (max-width: 1180px) and (orientation: landscape) {
+  .chip--1 { --x: -20%; --y: 84%; --w: 17%; }
+  .chip--2 { --x: 86%; --w: 15%; }
+  .chip--3 { --x: 7.5%; --y: 80.5%; --xmin: calc(var(--cl) + 11.5%); }   /* the melon crescent stands clear of the watermelon chip */
+  .chip--4 { --x: 74%; }
+  .chip--5 { display: none; }
+}
+@media (min-width: 761px) and (max-width: 900px) and (orientation: landscape) { .chip--4 { display: none; } }
+/* tall small laptops (1200x800, 1280x800): the pack is wide for the page, so the sixth chip has no free paper before the stamp */
+@media (min-width: 1181px) and (max-width: 1400px) and (max-aspect-ratio: 8 / 5) { .chip--5 { display: none; } }
+
+/* =====================================================================
+   PAGES 1-4: four colour plates. One composition each; the static book shows it in flow, the pinned book stacks it.
+   ===================================================================== */
+.plates { position: relative; }
+.plate {
+  --ph: max(100svh, 640px);
+  --ns: calc(var(--u) * 10.4);                              /* name size */
+  --ls: clamp(2.75rem, calc(var(--u) * 3.6), 3.5rem);       /* line size */
+  --sh: calc(var(--u) * 46);                                /* slot (frame) height */
+  --sx: 50%;                                                /* slot centre */
+  --sbm: 7%;                                                /* slot bottom */
+  --pa: 4 / 5; --prot: 0deg; --pos: 50% 50%;
+  position: relative; height: var(--ph); overflow: clip;
+  color: var(--ink);
+  background-color: var(--c);
+  box-shadow: inset 0 0 0 var(--margin) var(--cream);       /* the cream page margin */
+}
+.plate--melon      { --c: var(--melon);      --deep-rgb: 164 85 0;  --ink: #1E4602; }
+.plate--watermelon { --c: var(--watermelon); --deep-rgb: 158 6 8;   --ink: #FFF6E0; --sel-bg: var(--cream); --sel-ink: var(--watermelon); }
+.plate--apricot    { --c: var(--apricot);    --deep-rgb: 168 46 0;  --ink: #143404; --sel-bg: var(--melon); --sel-ink: var(--green); }
+.plate--plum       { --c: var(--plum);       --deep-rgb: 69 16 63;  --ink: #FFF6E0; --sel-bg: var(--cream); --sel-ink: var(--plum); --sun-len: 1.4; }
+/* the gutter shade on the spine side: recto pages have the spine on the left, verso pages on the right */
+.plate--recto { background-image: linear-gradient(90deg, rgb(0 0 0 / .14), rgb(0 0 0 / .05) 3.2vw, transparent 7vw); }
+.plate--verso { background-image: linear-gradient(270deg, rgb(0 0 0 / .14), rgb(0 0 0 / .05) 3.2vw, transparent 7vw); }
+
+.plate__text { position: absolute; z-index: 25; }
+.plate__name {
+  margin: 0; white-space: nowrap;
+  font: 800 var(--ns)/.9 var(--serif); letter-spacing: -.025em;
+  clip-path: inset(-.22em -.12em -.17em -.12em);            /* the mask the name rises through */
+}
+.plate__name span { display: block; }
+.plate__line { margin: .3em 0 0; font: italic 500 var(--ls)/1.12 var(--serif); }
+/* name and line are as wide as their own words, not as the text column: ENGINE cuts the sun pool to these boxes, so the
+   rest of the wall keeps its leaf shade (right-aligned plates push them to the right edge) */
+.plate__name, .plate__line { width: fit-content; }
+.plate--watermelon :is(.plate__name, .plate__line), .plate--plum :is(.plate__name, .plate__line) { margin-left: auto; }
+.plate__line span { display: block; white-space: nowrap; }
+/* cream type sits in a pool of the wall's own deep shade */
+.plate[data-pool="shade"] .plate__text::before {
+  content: ""; position: absolute; z-index: -1; inset: 2% -3% -2%; border-radius: 30%;
+  background: rgb(var(--deep-rgb) / .46);
+  box-shadow: 0 0 calc(var(--u) * 5) calc(var(--u) * 3.4) rgb(var(--deep-rgb) / .46);
+  opacity: var(--to, 1);
+}
+
+/* the still life, printed as a page: cream border, slight turn, a shadow along the sun, bleeding off one edge */
+.plate__print {
+  position: absolute; z-index: 22; margin: 0;
+  width: var(--pw); aspect-ratio: var(--pa);
+  padding: clamp(7px, .62vw, 11px); background: var(--cream-2);
+  rotate: var(--prot);
+  box-shadow:
+    calc(var(--sun-x) * var(--sun-len) * 9px) calc(var(--sun-y) * var(--sun-len) * 9px) 5.4px rgb(var(--deep-rgb) / .5),
+    calc(var(--sun-x) * var(--sun-len) * 12px) calc(var(--sun-y) * var(--sun-len) * 12px) 22px rgb(var(--deep-rgb) / .3);
+}
+.plate__print img { width: 100%; height: 100%; object-fit: cover; object-position: var(--pos); }
+
+/* the pack slot: one 3:4 turntable frame. The static book shows the front still in it; the pinned book draws the
+   canvas pack into its rect. Never transformed. */
+.plate__slot {
+  position: absolute; left: calc(var(--sx) - var(--sh) * .375); bottom: var(--sbm);
+  height: var(--sh); width: calc(var(--sh) * .75);
+  pointer-events: none;
+}
+.plate__pack { position: relative; z-index: 30; width: 100%; height: 100%; }
+.plate__cast {   /* static book: the pack's shadow on the wall, its own silhouette along the sun in the deep colour, a soft pool */
+  position: absolute; z-index: 23; inset: 0;
+  mix-blend-mode: multiply; opacity: .3;
+  translate: calc(var(--pack-cast-x) * var(--sun-len) * var(--sh)) calc(var(--pack-cast-y) * var(--sun-len) * var(--sh));
+  filter: blur(calc(var(--sh) * .055));
+}
+.plate__slot::after {   /* static book: the rendered floor pass of the front pose (contact core and a short pool), on a 1.6x overscan box */
+  content: ""; position: absolute; z-index: 23; inset: -30%; pointer-events: none;
+  background: rgb(var(--deep-rgb)); mix-blend-mode: multiply; opacity: .8;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+
+/* a heap of the flavour's own chips, lying on the page, with its own photographed shadow in the deep colour */
+.plate__heap { position: absolute; z-index: 26; width: var(--hw); pointer-events: none; }
+.plate__heap img { position: relative; width: 100%; height: auto; }
+.plate__heap-shadow {
+  position: absolute; inset: 0; background: rgb(var(--deep-rgb)); opacity: .5;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+
+/* ----- Дыня (recto): a giant word behind the pack, the print bleeding off the right edge ----- */
+.plate--melon { --ns: min(24.5vw, 40svh); --sx: 67.5%; --pw: calc(var(--u) * 38); --prot: 2.5deg; --pos: 50% 60%; --hw: calc(var(--u) * 24); }
+.plate--melon .plate__text { z-index: 21; left: 3.4vw; top: 6.5%; }
+.plate--melon .plate__name { line-height: .82; }
+.plate--melon .plate__line { margin: .74em 0 0 .25em; }
+.plate--melon .plate__print { right: calc(var(--u) * -15); top: 11%; }
+.plate--melon .plate__heap { left: 2.2vw; bottom: 2.5%; }
+
+/* ----- Арбуз (verso): a tall print off the top left, the name on the right in a pool of shade ----- */
+.plate--watermelon { --ns: calc(var(--u) * 10.4); --sx: 37%; --pw: calc(var(--u) * 33); --pa: 2 / 3; --prot: -3.5deg; --pos: 50% 55%; --hw: calc(var(--u) * 27); }
+.plate--watermelon .plate__text { right: 5.2vw; top: 14%; text-align: right; }
+.plate--watermelon .plate__print { left: calc(var(--u) * -4.5); top: -7%; }
+.plate--watermelon .plate__heap { right: 3.5vw; bottom: 3.5%; }
+
+/* ----- Абрикос (recto): the macro plate, a landscape print off the bottom right, a smaller pack over it. The pack stands left of
+   the fresh apricots (client, 16.12): the halved fruit with its stone shows beside it, and the pack clears the dock ----- */
+.plate--apricot { --ns: calc(var(--u) * 8.2); --sh: calc(var(--u) * 37); --sx: 69%; --sbm: 10.5%; --pw: calc(var(--u) * 64); --pa: 1600 / 1276; --prot: -2deg; --pos: 50% 50%; --hw: calc(var(--u) * 16); }
+.plate--apricot .plate__text { left: 5.2vw; top: 14%; }
+.plate--apricot .plate__print { right: calc(var(--u) * -7); bottom: -7%; }
+.plate--apricot .plate__heap { left: 6vw; bottom: 5%; }
+
+/* ----- Слива (verso), dusk: longer shadows, a large print off the top left, the name low on the right ----- */
+.plate--plum { --ns: calc(var(--u) * 13); --sx: 42%; --pw: calc(var(--u) * 42); --prot: 3deg; --pos: 50% 62%; --hw: calc(var(--u) * 24); }
+.plate--plum .plate__text { right: 5.2vw; top: 27%; text-align: right; }
+.plate--plum .plate__print { left: calc(var(--u) * -5); top: -8%; }
+.plate--plum .plate__heap { right: 4.5vw; bottom: 3.5%; }
+
+/* ---------- the flavour switch ---------- */
+/* the sticky dock slides in with the first plate. flow-root: the dock's bottom margin stays inside, or .plates ends
+   16 px short and the clip cuts off the plum plate's bottom cream margin */
+html:not(.is-pinned) .plates { clip-path: inset(0); display: flow-root; }
+/* at the end of its track the dock rests inside the plum wall, clear of the cream margin (its shadow is never cut) */
+html:not(.is-pinned) .switch { margin-top: calc(-72px - var(--margin) - 6px); margin-bottom: calc(16px + var(--margin) + 6px); }
+.switch {
+  position: sticky; bottom: calc(16px + var(--sb)); z-index: 48; width: max-content; margin: -72px auto 16px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px;
+  border-radius: 999px; background: rgb(255 246 224 / .95);
+  box-shadow: calc(var(--sun-x) * 8px) calc(var(--sun-y) * 8px) 16px -6px rgb(var(--deep-rgb) / .55);
+  transition: opacity .3s ease;
+}
+.switch__thumb {
+  display: none; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 12px) / 4);
+  border-radius: 999px; background: var(--green);
+  translate: calc(var(--i, 0) * 100%) 0;
+  transition: translate .35s var(--ease-out);
+}
+.switch[data-i] .switch__thumb { display: block; }
+.switch[data-i="1"] { --i: 1; } .switch[data-i="2"] { --i: 2; } .switch[data-i="3"] { --i: 3; }
+.switch__btn {
+  position: relative; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 18px 0 14px;
+  border-radius: 999px; color: var(--green); text-decoration: none;
+  font: 700 .9375rem/1 var(--sans); cursor: pointer;
+  transition: color .25s ease, background-color .25s ease;
+}
+.switch__btn::before {
+  content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--dot);
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / .12);
+  transition: transform .35s var(--ease-out);
+}
+.switch__btn:hover { background: rgb(30 70 2 / .08); }
+.switch__btn:hover::before { transform: scale(1.25); }
+.switch__btn[aria-current="true"] { color: var(--cream); background: none; }
+.switch:not([data-i]) .switch__btn[aria-current="true"] { background: var(--green); }
+.switch__btn:focus-visible { outline-offset: 2px; }
+
+/* =====================================================================
+   PAGE 5: last page
+   ===================================================================== */
+.finale {
+  --ph: max(100svh, 640px);
+  --pkh: min(29.5vw, 53svh);                 /* height of a pack in the row */
+  position: relative; min-height: var(--ph); overflow: clip;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--ph) * .085) var(--pad) calc(var(--ph) * .045);
+  text-align: center;
+  background: linear-gradient(270deg, rgb(94 86 112 / .13), rgb(94 86 112 / .04) 3.2vw, transparent 7vw);   /* verso */
+}
+.finale__h {
+  position: relative; z-index: 25; margin: 0;
+  font: 800 calc(var(--u) * 7.2)/.95 var(--serif); letter-spacing: -.025em; white-space: nowrap;
+  clip-path: inset(-.2em -.1em -.18em -.1em);
+}
+.finale__h span { display: block; }
+.finale__row { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: calc(var(--pkh) * .035); margin-top: calc(var(--u) * 1.1); }
+.finale__cell {
+  position: relative; height: var(--pkh); aspect-ratio: 478 / 868; padding: 0; border: 0; background: none; cursor: pointer;
+  border-radius: 14px; -webkit-tap-highlight-color: transparent;
+}
+.finale__cell:focus-visible { border-radius: 14px; }
+.finale__pack { position: relative; z-index: 27; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; transition: transform .35s var(--ease-out); }
+/* the frame-sized slot around a pack: the canvas pack lands in the plum one (pack = 87.9 % of a frame's height) */
+.finale__slot { position: absolute; left: 50%; top: -5.9%; height: 110.1%; aspect-ratio: 3 / 4; translate: -50% 0; pointer-events: none; }
+.finale__cast {
+  position: absolute; z-index: 23; inset: 0; pointer-events: none;
+  mix-blend-mode: multiply; opacity: .3;
+  translate: calc(var(--pack-cast-x) * var(--pkh) * .55) calc(var(--pack-cast-y) * var(--pkh) * .55);
+  filter: blur(calc(var(--pkh) * .028));
+}
+.finale__cell::after {
+  content: ""; position: absolute; z-index: 23; left: 6%; right: 2%; bottom: .2%; height: 3.6%; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(var(--ink-shade) / .85), rgb(var(--ink-shade) / .42) 55%, transparent);
+  mix-blend-mode: multiply;
+}
+@media (hover: hover) and (pointer: fine) {
+  .finale__cell:hover .finale__pack { transform: translateY(-8px); }
+}
+.finale__under { position: relative; z-index: 25; margin-top: calc(var(--u) * 1.5 + 10px); }   /* the claims stand clear of the packs' contact shadows */
+.finale__note { margin-top: 5px; }
+.finale__shop { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; margin-top: calc(var(--u) * 1.4); }
+
+/* ---------- FOOTER: the green back cover, above the light ---------- */
+.foot {
+  position: relative; z-index: 46; background: var(--green); color: var(--cream);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px;
+  padding: 40px var(--pad) calc(44px + var(--sb));
+  font-size: .875rem;
+}
+.foot__logo { width: 150px; height: auto; margin-right: auto; }
+.foot p { margin: 0; }
+/* like the info layer (info.css), the footer stays out of layout until the engine has built the scroll track: before
+   that it stands right under the first screen and its logo would be fetched with it */
+html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
+/* the footnote never stands alone: the claim it belongs to sits right above it */
+.foot__legal { text-align: right; }
+.foot__claims { font-size: .75rem; margin-bottom: 4px; opacity: .92; }
+.foot__copy { opacity: .86; }
+.foot ::selection { background: var(--cream); color: var(--green); }
+
+/* =====================================================================
+   STATIC BOOK: opacity reveals only (200-300 ms), set up by pages.js
+   ===================================================================== */
+.is-static.js .plate :is(.plate__text, .plate__print, .plate__pack, .plate__heap),
+.is-static.js .finale :is(.finale__h, .finale__row, .finale__under) { transition: opacity .28s ease; }
+.is-static.js .plate:not(.is-in) :is(.plate__text, .plate__print, .plate__pack, .plate__heap, .plate__cast),
+.is-static.js .plate:not(.is-in) .plate__slot::after,
+.is-static.js .finale:not(.is-in) :is(.finale__h, .finale__row, .finale__under) { opacity: 0; }
+.is-static.js .plate :is(.plate__cast), .is-static.js .plate .plate__slot::after { transition: opacity .28s ease; }
+
+/* =====================================================================
+   PINNED BOOK (html.is-pinned): one stage; pages.js writes the custom properties below
+   ===================================================================== */
+.is-pinned .book__stage { position: relative; height: 100vh; height: 100lvh; overflow: hidden; }
+.is-pinned :is(.title, .plates, .finale) {
+  --ph: 100svh;
+  position: absolute; left: 0; right: 0; top: 0; height: 100svh; min-height: 0; overflow: visible;
+}
+.is-pinned :is(.title, .finale) { background: none; }
+.is-pinned .plate {
+  --ph: 100svh;
+  position: absolute; inset: 0; height: auto; overflow: visible; background: none; box-shadow: none; pointer-events: none;
+  /* rest state of every moving part: 1 = not yet in, 0 = at rest, -1 = gone; *o = opacity */
+  --n: 1; --l1: 1; --l1o: 0; --l2: 1; --l2o: 0; --pv: 1; --pa-k: 1; --po: 0; --hv: 1; --hk: 1; --ho: 0; --to: 0;
+}
+.is-pinned :is(.plate__pack, .plate__cast), .is-pinned .plate__slot::after { display: none; }
+/* far pages do not load their pictures until the book gets near them */
+.is-pinned .plate:not(.is-near) :is(.plate__print img, .plate__heap img, .plate__heap-shadow),
+.is-pinned .finale:not(.is-near) :is(.finale__pack, .finale__cast) { display: none; }
+
+.is-pinned .plate__name span { translate: 0 calc(var(--n) * 152%); opacity: var(--no, 0); }
+.is-pinned .plate__line span:first-child { translate: 0 calc(var(--l1) * 60%); opacity: var(--l1o); }
+.is-pinned .plate__line span:last-child { translate: 0 calc(var(--l2) * 60%); opacity: var(--l2o); }
+/* a print comes in from the edge it bleeds off (--bx, --by), swinging flat, and settles by a degree or two.
+   Prints, heaps and packs are physical: they travel in from beyond the page edge at full opacity and never cross-fade
+   (--po and --ho are 1 on stage, 0 off stage). The travel is the print's own width plus a margin, so it starts unseen. */
+.is-pinned .plate__print {
+  rotate: none; opacity: var(--po);
+  transform: perspective(1400px)
+    translate3d(calc(var(--bx) * var(--pa-k) * (var(--pw) + 8vw)), calc(var(--by) * var(--pa-k) * 26vh), 0)
+    rotateY(calc(var(--bx) * var(--pa-k) * -60deg))
+    rotate(calc(var(--prot) + var(--pv) * var(--bx) * 1.8deg));
+}
+.plate--melon { --bx: 1; --by: 0; }
+.plate--watermelon { --bx: -1; --by: -.5; }
+.plate--apricot { --bx: 1; --by: .6; }
+.plate--plum { --bx: -1; --by: -.5; }
+.is-pinned .plate__heap { translate: 0 calc(var(--hk) * (var(--hw) * 1.05 + 12vh)); rotate: calc(var(--hv) * var(--bx) * 7deg); opacity: var(--ho); }
+
+/* title page leaving: --tx 0 (rest) -> 1 (gone), split into parts by pages.js */
+.is-pinned .title { pointer-events: none; }
+.is-pinned .title :is(a, button) { pointer-events: auto; }
+.is-pinned .title.is-out :is(a, button) { pointer-events: none; }
+.is-pinned .title__w1 > span { translate: 0 calc(var(--t-w1, 0) * -175%); }
+.is-pinned .title__w2 > span { translate: 0 calc(var(--t-w2, 0) * -175%); }
+.is-pinned .title__copy, .is-pinned .title__claims { opacity: calc(1 - var(--t-copy, 0)); translate: 0 calc(var(--t-copy, 0) * -3vh); }
+.is-pinned .title__pack { opacity: var(--t-pack, 1); }
+/* once the canvas pack is live it brings its own cast shadow, and the wall canvas draws the shade pools */
+.is-pinned.fd-pack-ready .title__shadow, .is-pinned .title__cast { display: none; }
+.is-pinned .plate[data-pool="shade"] .plate__text::before { display: none; }
+.is-pinned .title__spill { opacity: calc(1 - var(--t-spill, 0)); }
+.is-pinned .chip { translate: calc(var(--t-spill, 0) * var(--fx, 0px)) calc(var(--t-spill, 0) * var(--fy, 0px)); }
+.is-pinned .top__logo { position: fixed; left: var(--pad); top: calc(22px + var(--st)); opacity: calc(1 - var(--t-copy, 0)); }
+.is-pinned .top.is-out .top__logo { pointer-events: none; }
+
+.is-pinned .switch {
+  position: absolute; left: 50%; top: auto; bottom: calc(3.2svh + var(--sb)); margin: 0; translate: -50% 0;
+  opacity: 0; pointer-events: none;
+}
+.is-pinned .switch.is-on, .is-pinned .switch:focus-within { opacity: 1; pointer-events: auto; }
+
+/* last page: packs rise from below the stage (--a1..--a3: 1 -> 0, with overshoot) at full opacity, only their contact
+   shadow fades in as they land (--a1o..--a3o); the heading rises, the rest fades up */
+.is-pinned .finale { pointer-events: none; --x1: 0; --x2: 0; --a1: 1; --a2: 1; --a3: 1; --a1o: 0; --a2o: 0; --a3o: 0; --f-h: 1; --f-u: 0; --f-land: 0; --f-nudge: 0; }
+.is-pinned .finale.is-live :is(.finale__cell, .finale__shop) { pointer-events: auto; }
+.is-pinned .finale__h span { translate: 0 calc(var(--f-h) * 150%); }
+.is-pinned .finale__cell:nth-child(1) { --a: calc(var(--a1) * var(--d1, 1)); --ax: var(--x1); --ao: var(--a1o); }   /* --d: 1 rises from below, -1 drops in from above (pages.js lineupStarts) */
+.is-pinned .finale__cell:nth-child(2) { --a: calc(var(--a2) * var(--d2, 1)); --ax: calc(var(--x2) * -1); --ao: var(--a2o); }   /* phones: from the right edge */
+.is-pinned .finale__cell:nth-child(3) { --a: calc(var(--a3) * var(--d3, 1)); --ao: var(--a3o); }
+.is-pinned .finale__cell:nth-child(4) { --a: 0; --ao: 0; }
+/* --ax (phones, the top row): 1 = beyond the left edge of the page, -1 = beyond the right edge, 0 = in place */
+.is-pinned .finale__cell :is(.finale__pack, .finale__cast) { translate: calc(var(--ax, 0) * -62vw) calc(var(--a) * 100vh); }
+.is-pinned .finale__cell .finale__cast { translate: calc(var(--pack-cast-x) * var(--pkh) * .55 + var(--ax, 0) * -62vw) calc(var(--pack-cast-y) * var(--pkh) * .55 + var(--a) * 100vh); }
+.is-pinned .finale__cell::after { opacity: var(--ao); }
+.is-pinned .finale__cell:nth-child(3) .finale__pack { rotate: calc(var(--f-nudge) * 2deg); transform-origin: 50% 100%; }
+/* the plum cell: the canvas pack is the pack; its ground shadow appears when it lands */
+.is-pinned .finale__cell:nth-child(4) .finale__pack { opacity: 0; }
+.is-pinned .finale__cell:nth-child(4) .finale__cast { opacity: calc(var(--f-land) * .3); }
+.is-pinned .finale__cell:nth-child(4)::after { opacity: var(--f-land); }
+.is-pinned .finale__under { opacity: var(--f-u); translate: 0 calc((1 - var(--f-u)) * 2.4vh); }
+.is-pinned .finale :is(.finale__cell, .shop):focus-visible { pointer-events: auto; }
+
+/* =====================================================================
+   PHONES (and portrait tablets, in a column of at most 560 px). Not a phone lying on its side (height up to 520 px):
+   that is the landscape book below, whatever its width.
+   ===================================================================== */
+@media (max-width: 760px) and (min-height: 521px), (max-width: 760px) and (orientation: portrait), (orientation: portrait) and (max-width: 1024px) {
+  :root { --pad: 18px; --margin: 7px; }
+  body { font-size: 1rem; }
+  .top { padding: calc(14px + var(--st)) 16px 0; }
+  .top__logo img { height: 44px; }
+  .ui { top: calc(14px + var(--st)); right: calc(14px + env(safe-area-inset-right, 0px)); }
+  .sound { width: 44px; padding: 0; justify-content: center; }
+  .sound__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sheet { top: auto; left: 12px; right: 12px; bottom: calc(80px + var(--sb)); width: auto; max-width: 536px; margin-inline: auto; translate: 0 10px; }
+  @starting-style { .sheet:popover-open { translate: 0 10px; } }
+  .is-pinned .top__logo { left: 16px; top: calc(14px + var(--st)); }
+
+  /* title page: logo and pill, the two-line title, the pack overlapping its last line, lead, CTA, claims strip, footnote */
+  .title {
+    --ph: max(100svh, 560px);
+    --F: min(calc(var(--m) * 21), 10.2svh);
+    --H: clamp(45svh, calc(100svh - 356px - var(--st) - var(--sb)), calc(var(--m) * 118));
+    height: auto; min-height: var(--ph);
+    display: flex; flex-direction: column; align-items: center;
+    padding: calc(72px + var(--st)) 18px calc(14px + var(--sb));
+    background: none;
+  }
+  .title::before { background: radial-gradient(74% 34% at 50% 47%, rgb(255 226 150 / .55), transparent 72%); }
+  .title__h { position: relative; top: auto; line-height: .86; white-space: normal; }
+  .title__w { display: block; }
+  .title__stage {
+    position: relative; left: auto; top: auto; flex: none;
+    /* pack top = 0.34 x-height above the baseline of the last line (.0945 em above the bottom of a .86 line) */
+    margin-top: calc(var(--F) * -.248 - var(--H) * var(--pk-it) + var(--pk-adj, 0px));
+  }
+  .title__copy { position: relative; left: auto; bottom: auto; width: 100%; max-width: 380px; margin-top: auto; padding-top: 4px; text-align: center; }
+  .title__lead { font-size: 1.25rem; line-height: 1.2; margin-bottom: 10px; }
+  .title__cta { width: 100%; min-height: 48px; }
+  .title__claims { position: relative; right: auto; bottom: auto; width: 100%; margin-top: auto; padding-top: 10px; }
+  .title__claims .stamp { display: none; }
+  .title__claims .claims--strip { display: block; margin-inline: -14px; font-size: clamp(.75rem, calc(var(--m) * 3.2), .8125rem); letter-spacing: -.012em; text-transform: none; white-space: nowrap; }
+  .title__claims .claims--strip span:not(:last-child)::after { margin: 0 .06em 0 .26em; }
+  .chip--1 { --x: -5%;  --y: 82%;   --w: 19%; }
+  .chip--2 { --x: 89%;  --y: 83.5%; --w: 15%; }
+  .chip--3 { --x: 8%;   --y: 85%;   --w: 17%; }
+  .chip--4 { --x: 77%;  --y: 87.5%; --w: 14%; }
+  .chip--5 { display: none; }
+  .chip--6 { --x: 87%;  --y: 21%;   --w: 14%; }
+  .chip { --xmin: -100vw; --xmax: 100vw; }
+  .title__claims .note { margin-top: 3px; font-size: .75rem; }
+
+  /* plates */
+  .plate {
+    --ph: max(100svh, 560px);
+    --ls: clamp(26px, calc(var(--m) * 7), 28px);
+    --sh: min(53svh, calc(var(--m) * 116));
+    --sbm: calc(74px + var(--sb));
+  }
+  .plate__text, .plate--melon .plate__text, .plate--apricot .plate__text { left: calc(var(--gx) + 18px); right: auto; top: calc(70px + var(--st)); }
+  .plate--watermelon .plate__text, .plate--plum .plate__text { left: auto; right: calc(var(--gx) + 18px); top: calc(70px + var(--st)); }
+  .plate__line, .plate--melon .plate__line { margin: .22em 0 0; }
+  .plate[data-pool="shade"] .plate__text::before { inset: 0 -6% -4%; box-shadow: 0 0 34px 26px rgb(var(--deep-rgb) / .46); }
+  .plate--recto { background-image: linear-gradient(90deg, rgb(0 0 0 / .14), rgb(0 0 0 / .05) 14px, transparent 30px); }
+  .plate--verso { background-image: linear-gradient(270deg, rgb(0 0 0 / .14), rgb(0 0 0 / .05) 14px, transparent 30px); }
+
+  .plate--melon { --ns: calc(var(--m) * 30); --sx: calc(50% - var(--m) * 7); --pw: calc(var(--m) * 58); --hw: calc(var(--m) * 42); }
+  .plate--melon .plate__name { line-height: .84; }
+  .plate--melon .plate__print { right: calc(var(--gx) - var(--m) * 9); top: 31%; }
+  .plate--melon .plate__heap { left: auto; right: calc(var(--gx) - var(--m) * 5); bottom: calc(64px + var(--sb)); }
+
+  .plate--watermelon { --ns: calc(var(--m) * 22); --sx: calc(50% + var(--m) * 7); --pw: calc(var(--m) * 54); --hw: calc(var(--m) * 44); }
+  .plate--watermelon .plate__print { left: calc(var(--gx) - var(--m) * 9); top: 28%; }
+  .plate--watermelon .plate__heap { right: auto; left: calc(var(--gx) - var(--m) * 6); bottom: calc(62px + var(--sb)); }
+
+  .plate--apricot { --ns: calc(var(--m) * 19); --sx: calc(50% - var(--m) * 11); --pw: calc(var(--m) * 86); --hw: calc(var(--m) * 36); }
+  .plate--apricot .plate__print { right: calc(var(--gx) - var(--m) * 16); bottom: auto; top: 32%; }
+  .plate--apricot .plate__heap { left: auto; right: calc(var(--gx) - var(--m) * 3); bottom: calc(64px + var(--sb)); }
+
+  .plate--plum { --ns: calc(var(--m) * 24); --sx: calc(50% + var(--m) * 7); --pw: calc(var(--m) * 60); --hw: calc(var(--m) * 43); }
+  .plate--plum .plate__print { left: calc(var(--gx) - var(--m) * 11); top: 30%; }
+  .plate--plum .plate__heap { right: auto; left: calc(var(--gx) - var(--m) * 6); bottom: calc(62px + var(--sb)); }
+
+  /* the dock: the flavour switch on the small-viewport line */
+  .switch { width: auto; max-width: 536px; margin: -66px 12px 12px; bottom: calc(12px + var(--sb)); padding: 5px; }
+  .switch__thumb { left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 4); }
+  .switch__btn { padding: 0 4px; gap: 6px; font-size: .875rem; }
+  .switch__btn::before { width: 8px; height: 8px; }
+  .is-pinned .switch { left: 12px; right: 12px; margin-inline: auto; translate: none; bottom: calc(12px + var(--sb)); }
+  html:not(.is-pinned) .switch { margin-top: calc(-66px - var(--margin) - 6px); margin-bottom: calc(12px + var(--margin) + 6px); }
+
+  /* last page: heading, 2 x 2 packs (the front row overlaps the back row), reassurance, footnote, shops */
+  .finale {
+    --ph: max(100svh, 560px);
+    /* the front row never covers the flavour band of the back row (the band ends at .48 of a pack): at least half of
+       the back row always shows. On a short screen the type around the packs closes up first (see "short phones"),
+       and only then do the packs get smaller, so the shops still end above the fold */
+    --pkroom: calc(100svh - 304px - var(--st) - var(--sb));
+    --pkh: min(calc(var(--m) * 80.2), var(--pkroom) / 1.5);
+    --rowoff: clamp(var(--pkh) * .5, calc(var(--pkroom) - var(--pkh)), var(--pkh) + 8px);
+    justify-content: flex-start;
+    padding: calc(66px + var(--st)) 16px calc(12px + var(--sb));
+    background: none;
+  }
+  .finale__h { font-size: min(calc(var(--m) * 11.4), 6.6svh); }
+  .finale__row { display: grid; grid-template-columns: repeat(2, auto); gap: 0 calc(var(--m) * 4); margin-top: 8px; }
+  .finale__cell:nth-child(n+3) { margin-top: calc(var(--rowoff) - var(--pkh)); }
+  .finale__cell:nth-child(n+3) :is(.finale__pack, .finale__cast) { z-index: 28; }
+  .finale__under { margin-top: auto; padding-top: 8px; width: 100%; max-width: 420px; }
+  /* two composed lines: «Только фрукт · Без добавления сахара*» / «Без консервантов · 50 г» */
+  .finale__claims { font-size: .75rem; letter-spacing: .03em; }
+  .finale__claims span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }
+  .finale__note { margin-top: 2px; font-size: .75rem; }
+  .finale__shop { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-top: 8px; }
+  .finale__shop .shop { min-height: 46px; padding: 0 12px; }
+  .finale__shop .shop--text { grid-column: 1 / -1; min-height: 44px; margin-bottom: -8px; font-size: .9375rem; }
+
+  .foot { flex-direction: column; align-items: flex-start; gap: 10px; padding: 32px 20px calc(36px + var(--sb)); }
+  .foot__logo { width: 120px; margin-bottom: 6px; }
+  .foot__legal { text-align: left; }
+  .foot__claims { letter-spacing: .03em; }
+  .foot__claims span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }
+}
+
+/* short phones: tighter title and finale so nothing is hidden */
+@media (max-width: 760px) and (max-height: 700px) and (min-height: 521px), (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
+  .title { padding-top: calc(64px + var(--st)); --H: clamp(45svh, calc(100svh - 338px - var(--st) - var(--sb)), calc(var(--m) * 118)); }
+  .title__lead { font-size: 1.125rem; margin-bottom: 8px; }
+  .title__claims { padding-top: 8px; }
+  .plate__text, .plate--melon .plate__text, .plate--apricot .plate__text,
+  .plate--watermelon .plate__text, .plate--plum .plate__text { top: calc(62px + var(--st)); }
+  .plate--melon { --ns: calc(var(--m) * 27); }
+  .plate--melon .plate__print { top: 36%; }
+  .plate--watermelon .plate__print { top: 33%; }
+  .plate--apricot .plate__print { top: 34%; }
+  .plate--plum .plate__print { top: 35%; }
+  /* last page: the room goes to the packs (160 px wide at 375x667, 151 px at 360x640). The heading, the gaps,
+     the leading of the claims and the wholesale line close up instead; the two shop buttons keep their 44 px */
+  .finale { padding-top: calc(58px + var(--st)); padding-bottom: calc(10px + var(--sb)); --pkroom: calc(100svh - 230px - var(--st) - var(--sb)); }
+  .finale__h { font-size: min(calc(var(--m) * 9.6), 5.6svh); }
+  .finale__row { margin-top: 0; }
+  .finale__under { padding-top: 2px; }
+  .finale__claims { line-height: 1.25; }
+  .finale__note { margin-top: 1px; line-height: 1.25; }
+  .finale__shop { margin-top: 4px; }
+  .finale__shop .shop { min-height: 44px; }
+  .finale__shop .shop--text { position: relative; min-height: 32px; margin-bottom: -4px; }
+  .finale__shop a.shop--text::before { content: ""; position: absolute; inset: -6px 0; }   /* a 44 px target once it is a link */
+}
+
+/* narrow phones (under 375 px): the claims are two composed lines inside the page margins, as on the last page;
+   one line would run edge to edge at 360 px and lose its last word at 320 px */
+@media (max-width: 374px) and (min-height: 521px), (max-width: 374px) and (orientation: portrait) {
+  .title__claims .claims--strip { margin-inline: 0; white-space: normal; font-size: .75rem; letter-spacing: 0; line-height: 1.3; }
+  .title__claims .claims--strip span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }
+  .title__claims .note { margin-top: 2px; }
+}
+
+/* =====================================================================
+   LANDSCAPE PHONES (height up to 520 px): a designed static book, pack left, copy right
+   ===================================================================== */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --pad: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --margin: 7px; }
+  .top { padding-top: 12px; }
+  .top__logo img { height: 40px; }
+  .ui { top: 12px; }
+  .sheet { top: 64px; }
+  .title { --ph: max(100svh, 340px); --F: min(9.6vw, 24svh); --t-top: 56px; --pk-bottom: 14px; --pk-top: calc(var(--t-top) + var(--F) * .632); }
+  .title::before { background: radial-gradient(34% 60% at 30% 64%, rgb(255 226 150 / .55), transparent 72%); }
+  .title__h { text-align: left; left: var(--pad); }
+  .title__stage { left: calc(30% - var(--H) * .375); }
+  .chip { --xmin: -100vw; --xmax: 100vw; }                 /* the copy stands right of the pack here: no clear lines */
+  .chip--2 { --x: 76%; --w: 15%; }
+  .chip--4, .chip--5 { display: none; }
+  @media (max-width: 800px) { .chip--2 { display: none; } }
+  .title__copy { left: auto; right: calc(var(--pad) + 200px); bottom: 26px; width: min(30vw, 300px); }
+  .title__lead { font-size: 1.125rem; margin-bottom: 10px; }
+  .title__cta { min-height: 44px; }
+  .title__claims { bottom: 18px; width: 180px; }
+  .stamp { width: 132px; height: 132px; margin-bottom: 6px; }
+  .stamp__text { font-size: 16.5px; }
+  .stamp__ring--in { display: none; }
+  .title__claims .note { font-size: .75rem; }
+  /* small phones on their side (640-720 px wide): the pack moves left, the copy and the stamp close up */
+  @media (max-width: 720px) {
+    .title__stage { left: calc(22% - var(--H) * .375); }
+    .title__h { font-size: min(9.6vw, 22svh); }
+    .title__copy { right: calc(var(--pad) + 172px); width: min(31vw, 230px); }
+    .title__lead { font-size: 1rem; }
+    .title__claims { width: 160px; bottom: 14px; }
+    .stamp { width: 112px; height: 112px; }
+    .stamp__text { font-size: 17.5px; }
+    .sound { width: 44px; padding: 0; justify-content: center; }
+    .sound__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+
+  .plate, .plate--melon, .plate--watermelon, .plate--apricot, .plate--plum {
+    --ph: max(100svh, 340px); --ns: min(11vw, 26svh); --ls: 1.75rem; --sh: 92svh; --sx: 24%; --sbm: 2%;
+    --pw: 30vw; --pa: 5 / 4; --prot: 2deg; --hw: 20vw;
+  }
+  .plate--watermelon, .plate--plum { --prot: -2deg; }
+  .plate__text, .plate--melon .plate__text, .plate--watermelon .plate__text, .plate--apricot .plate__text, .plate--plum .plate__text {
+    z-index: 25; left: 44%; right: auto; top: 16%; text-align: left;
+  }
+  .plate--melon .plate__name { line-height: .9; }
+  .plate--melon .plate__line { margin: .3em 0 0; }
+  .plate__print, .plate--melon .plate__print, .plate--watermelon .plate__print, .plate--apricot .plate__print, .plate--plum .plate__print {
+    left: auto; right: -3vw; top: auto; bottom: -6%;
+  }
+  .plate__heap, .plate--melon .plate__heap, .plate--watermelon .plate__heap, .plate--apricot .plate__heap, .plate--plum .plate__heap {
+    left: 42%; right: auto; bottom: 3%;
+  }
+  .plate--recto, .plate--verso { background-image: linear-gradient(90deg, rgb(0 0 0 / .14), rgb(0 0 0 / .05) 14px, transparent 30px); }
+  .switch { display: none; }
+
+  .finale { --ph: max(100svh, 340px); --pkh: min(22vw, 56svh); padding: 54px var(--pad) 14px; }
+  .finale__h { font-size: min(6vw, 13svh); }
+  .finale__row { margin-top: 4px; }
+  .finale__under { margin-top: 8px; display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 2px 24px; text-align: left; }
+  .finale__claims, .finale__note { grid-column: 1; font-size: .75rem; }
+  .finale__claims span:nth-child(2)::after { content: "\A"; white-space: pre; margin: 0; }     /* two composed lines, no dangling dot */
+  .finale__shop { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; flex-wrap: nowrap; gap: 8px; }
+  .finale__shop .shop { min-height: 44px; padding: 0 16px; font-size: .9375rem; }
+}
+
+/* ---------- reduced motion: no movement, opacity only ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .btn .ico, .shop .ico, .switch__btn::before, .switch__thumb, .finale__pack, .skip { transition: none; }
+  .sheet { translate: none; transition: opacity .2s ease, display .2s allow-discrete, overlay .2s allow-discrete; }
+  .ui { transition: opacity .25s ease; translate: none; }
+  .finale__cell:hover .finale__pack { transform: none; }
+}
+
+/* ---------- integration ---------- */
+/* the hero shadow pass comes on a 1.6x overscan canvas (FD_ASSETS.hero.shadowBox); the same numbers for the no-JS page */
+.title { --hs-ox: .3; --hs-oy: .3; --hs-sw: 1.6; --hs-sh: 1.6; --hs-wall: 1; }
+/* static book and no-JS page: no grey pack-shaped slab on the wall. The title uses the floor-only pass (index.html),
+   and the wall shadow is the pack's silhouette as one soft pool along the sun (.title__cast). */
+.is-static .title__shadow, html:not(.js) .title__shadow {
+  opacity: .8;
+}
+.is-static .title__cast, html:not(.js) .title__cast { opacity: .28; }
+/* static book and no-JS page: the title page ends on the same flat cream as the next plate's margin. Its paper, the sun
+   pool, the gutter shade and every shadow lying on it (pack, floor pass, leaf light) fade into that cream before the
+   page's bottom edge, so no shadow is cut by the edge and no seam shows. Under the pack, the chips and the type. */
+.is-static .title::after, html:not(.js) .title::after {
+  content: ""; position: absolute; z-index: 23; left: 0; right: 0; bottom: 0; height: clamp(52px, 8.5%, 80px); pointer-events: none;
+  background: linear-gradient(rgb(255 246 224 / 0), rgb(255 246 224 / .16) 24%, rgb(255 246 224 / .55) 52%, rgb(255 246 224 / .9) 78%, var(--cream) 94%);
+}
+/* and the pack stands higher on that page, so its floor shadow ends on the paper, well above the edge (in the pinned
+   book the page edge is the screen edge, and the pack stands lower) */
+@media (min-width: 761px) and (min-height: 521px) and (orientation: landscape) {
+  .is-static .title, html:not(.js) .title { --pk-bottom: calc(var(--ph) * .125); }
+}
+/* the last page meets the plum plate's cream margin the same way */
+.is-static .finale::before, html:not(.js) .finale::before {
+  content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: clamp(60px, 9%, 96px); pointer-events: none;
+  background: linear-gradient(var(--cream) 10%, rgb(255 246 224 / .62) 50%, rgb(255 246 224 / 0));
+}
+/* static book: cream pages meet on cream, so their leaf light fades out toward the shared edge (no straight seam) */
+.is-static .title > .fd-light {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+  mask-image: linear-gradient(180deg, #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+}
+.is-static .finale > .fd-light {
+  -webkit-mask-image: linear-gradient(180deg, transparent 4px, #000 clamp(80px, 15%, 170px), #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+  mask-image: linear-gradient(180deg, transparent 4px, #000 clamp(80px, 15%, 170px), #000 calc(100% - clamp(80px, 15%, 170px)), transparent calc(100% - 4px));
+}
+/* below the book the sound toggle steps aside (the buy pill stays reachable) */
+.sound { transition: background-color .2s ease, opacity .25s ease, visibility 0s; }
+.ui.is-info .sound { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s .25s; }
+
+/* Grant strip (client, 16.12): the partner lockup and project line on paper, right above the green footer.
+   The lockup has black text lines, so it lives on cream, never on the green. */
+.grant {
+  position: relative; z-index: 30;
+  display: flex; align-items: center; justify-content: center; gap: clamp(18px, 2.8vw, 44px);
+  padding: clamp(30px, 4vw, 56px) var(--pad) clamp(34px, 4.4vw, 64px);
+  background: var(--cream); color: var(--green);
+  border-top: 1px solid rgb(30 70 2 / .12);
+}
+.grant__logo { display: block; flex: none; width: auto; height: clamp(46px, 4.4vw, 64px); }
+.grant__text { margin: 0; max-width: 50ch; font: 500 .9375rem/1.45 var(--sans); letter-spacing: .005em; text-wrap: balance; }
+@media (max-width: 760px) {
+  .grant { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .grant__logo { height: 46px; }
+  .grant__text { max-width: none; font-size: .875rem; }
+}

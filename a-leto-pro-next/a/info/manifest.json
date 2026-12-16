@@ -1,0 +1,280 @@
+{
+ "recipe": "info-v1",
+ "items": {
+  "melon_specimen": {
+   "key": "538f379e2bca2908",
+   "source": "assets/photo/leto-pro/info/melon_specimen.webp",
+   "alpha": true,
+   "files": [
+    {
+     "file": "melon_specimen_480.webp",
+     "w": 480,
+     "h": 384,
+     "kb": 37.2
+    },
+    {
+     "file": "melon_specimen_800.webp",
+     "w": 800,
+     "h": 640,
+     "kb": 75.7
+    },
+    {
+     "file": "melon_specimen_1000.webp",
+     "w": 1000,
+     "h": 800,
+     "kb": 95.8
+    }
+   ]
+  },
+  "watermelon_specimen": {
+   "key": "a6ac21afe1b9be5f",
+   "source": "assets/photo/leto-pro/info/watermelon_specimen.webp",
+   "alpha": true,
+   "files": [
+    {
+     "file": "watermelon_specimen_480.webp",
+     "w": 480,
+     "h": 384,
+     "kb": 39.9
+    },
+    {
+     "file": "watermelon_specimen_800.webp",
+     "w": 800,
+     "h": 640,
+     "kb": 79.8
+    },
+    {
+     "file": "watermelon_specimen_1000.webp",
+     "w": 1000,
+     "h": 800,
+     "kb": 99.7
+    }
+   ]
+  },
+  "apricot_specimen": {
+   "key": "85bc33c53cef4384",
+   "source": "assets/photo/leto-pro/info/apricot_specimen.webp",
+   "alpha": true,
+   "files": [
+    {
+     "file": "apricot_specimen_480.webp",
+     "w": 480,
+     "h": 384,
+     "kb": 37.4
+    },
+    {
+     "file": "apricot_specimen_800.webp",
+     "w": 800,
+     "h": 640,
+     "kb": 74.1
+    },
+    {
+     "file": "apricot_specimen_1000.webp",
+     "w": 1000,
+     "h": 800,
+     "kb": 92.8
+    }
+   ]
+  },
+  "plum_specimen": {
+   "key": "315cf80af20ac1da",
+   "source": "assets/photo/leto-pro/info/plum_specimen.webp",
+   "alpha": true,
+   "files": [
+    {
+     "file": "plum_specimen_480.webp",
+     "w": 480,
+     "h": 384,
+     "kb": 46.7
+    },
+    {
+     "file": "plum_specimen_800.webp",
+     "w": 800,
+     "h": 640,
+     "kb": 102.3
+    },
+    {
+     "file": "plum_specimen_1000.webp",
+     "w": 1000,
+     "h": 800,
+     "kb": 129.2
+    }
+   ]
+  },
+  "process_1_fresh": {
+   "key": "04ec628e949cb896",
+   "source": "assets/photo/leto-pro/info/process_1_fresh.webp",
+   "alpha": false,
+   "files": [
+    {
+     "file": "process_1_fresh_480.webp",
+     "w": 480,
+     "h": 600,
+     "kb": 11.0
+    },
+    {
+     "file": "process_1_fresh_800.webp",
+     "w": 800,
+     "h": 1000,
+     "kb": 22.0
+    },
+    {
+     "file": "process_1_fresh_1200.webp",
+     "w": 1200,
+     "h": 1500,
+     "kb": 37.0
+    }
+   ]
+  },
+  "process_2_slices": {
+   "key": "144c09ae068735a6",
+   "source": "assets/photo/leto-pro/info/process_2_slices.webp",
+   "alpha": false,
+   "files": [
+    {
+     "file": "process_2_slices_480.webp",
+     "w": 480,
+     "h": 600,
+     "kb": 10.7
+    },
+    {
+     "file": "process_2_slices_800.webp",
+     "w": 800,
+     "h": 1000,
+     "kb": 20.6
+    },
+    {
+     "file": "process_2_slices_1200.webp",
+     "w": 1200,
+     "h": 1500,
+     "kb": 36.0
+    }
+   ]
+  },
+  "process_3_chips": {
+   "key": "fff46a6dc6b13a0c",
+   "source": "assets/photo/leto-pro/info/process_3_chips.webp",
+   "alpha": false,
+   "files": [
+    {
+     "file": "process_3_chips_480.webp",
+     "w": 480,
+     "h": 600,
+     "kb": 19.2
+    },
+    {
+     "file": "process_3_chips_800.webp",
+     "w": 800,
+     "h": 1000,
+     "kb": 39.3
+    },
+    {
+     "file": "process_3_chips_1200.webp",
+     "w": 1200,
+     "h": 1500,
+     "kb": 63.8
+    }
+   ]
+  },
+  "occasion_road": {
+   "key": "405af673b0d59f33",
+   "source": "assets/photo/leto-pro/info/occasion_road.webp",
+   "alpha": false,
+   "files": [
+    {
+     "file": "occasion_road_480.webp",
+     "w": 480,
+     "h": 600,
+     "kb": 26.6
+    },
+    {
+     "file": "occasion_road_800.webp",
+     "w": 800,
+     "h": 1000,
+     "kb": 52.0
+    },
+    {
+     "file": "occasion_road_1200.webp",
+     "w": 1200,
+     "h": 1500,
+     "kb": 80.4
+    }
+   ]
+  },
+  "occasion_work": {
+   "key": "1224284ec4d956e8",
+   "source": "assets/photo/leto-pro/info/occasion_work.webp",
+   "alpha": false,
+   "files": [
+    {
+     "file": "occasion_work_480.webp",
+     "w": 480,
+     "h": 600,
+     "kb": 24.7
+    },
+    {
+     "file": "occasion_work_800.webp",
+     "w": 800,
+     "h": 1000,
+     "kb": 50.8
+    },
+    {
+     "file": "occasion_work_1200.webp",
+     "w": 1200,
+     "h": 1500,
+     "kb": 80.6
+    }
+   ]
+  },
+  "occasion_tea": {
+   "key": "14329c95dcb9f78e",
+   "source": "assets/photo/leto-pro/info/occasion_tea.webp",
+   "alpha": false,
+   "files": [
+    {
+     "file": "occasion_tea_480.webp",
+     "w": 480,
+     "h": 600,
+     "kb": 22.6
+    },
+    {
+     "file": "occasion_tea_800.webp",
+     "w": 800,
+     "h": 1000,
+     "kb": 44.9
+    },
+    {
+     "file": "occasion_tea_1200.webp",
+     "w": 1200,
+     "h": 1500,
+     "kb": 69.4
+    }
+   ]
+  },
+  "occasion_yogurt": {
+   "key": "e128ab10476e8bb0",
+   "source": "assets/photo/leto-pro/info/occasion_yogurt.webp",
+   "alpha": false,
+   "files": [
+    {
+     "file": "occasion_yogurt_480.webp",
+     "w": 480,
+     "h": 600,
+     "kb": 23.9
+    },
+    {
+     "file": "occasion_yogurt_800.webp",
+     "w": 800,
+     "h": 1000,
+     "kb": 43.7
+    },
+    {
+     "file": "occasion_yogurt_1200.webp",
+     "w": 1200,
+     "h": 1500,
+     "kb": 68.3
+    }
+   ]
+  }
+ }
+}
