@@ -189,6 +189,200 @@
   };
 
   /* =====================================================================
+     REMOTE CANVAS (PLAN-info 12.4). In the stepped book the wall (plate, flood, leaf light) is painted by the SAME code as
+     before, but its canvas calls are recorded here and replayed in a worker on an OffscreenCanvas: the rasterising of a flood
+     frame (a dozen full-screen passes, 15-25 ms on a CPU-drawn canvas) leaves the main thread, which keeps the pack, the
+     type and the reader's input on time. One batch per painted frame; the main thread paints the next wall frame only when
+     the last one has been taken (no queue builds up, a slow device simply gets fewer wall frames, never late ones).
+     Anything missing (Worker, OffscreenCanvas), an error or a stall: the wall is painted on the main thread as before.
+     ===================================================================== */
+  const remoteWorker = () => {
+    const cvs = new Map(), ctxs = new Map(), imgs = new Map();
+    const raf = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(f, 17);
+    // (an image can arrive as its file and is decoded here: nothing that draws it runs before it is in)
+    let chain = Promise.resolve();
+    self.onmessage = ev => {
+      const m = ev.data;
+      if (m.t === 'imgf') {
+        const p = (m.opt ? self.createImageBitmap(m.file, m.opt).catch(() => self.createImageBitmap(m.file)) : self.createImageBitmap(m.file)).then(bm => { imgs.set(m.id, bm); }, () => {});
+        chain = chain.then(() => p); return;
+      }
+      chain = chain.then(() => handle(m));
+    };
+    const handle = m => {
+      if (m.t === 'img') { imgs.set(m.id, m.bm); return; }
+      if (m.t === 'cv') { const cv = m.off || new OffscreenCanvas(m.w || 1, m.h || 1); cvs.set(m.id, cv); ctxs.set(m.id, cv.getContext('2d', m.opt || undefined)); return; }
+      if (m.t !== 'run') return;
+      const t0 = performance.now(); let err = '';
+      try {
+        const paths = new Map(), q = m.q;
+        const pathOf = d => {
+          let p = paths.get(d[0]);
+          if (!p) { p = new Path2D(); const l = d[1] || []; for (let i = 0; i < l.length; i++) p[l[i][0]].apply(p, l[i][1]); paths.set(d[0], p); }
+          return p;
+        };
+        for (let i = 0; i < q.length; i++) {
+          const op = q[i], id = op[0], k = op[1], a = op[2];
+          if (k === 'free') { const b = imgs.get(a[0]); if (b && b.close) b.close(); imgs.delete(a[0]); continue; }
+          if (k === 'size') { const cv = cvs.get(id); if (cv.width !== a[0]) cv.width = a[0]; if (cv.height !== a[1]) cv.height = a[1]; continue; }
+          const c = ctxs.get(id);
+          if (k === '=') {
+            let v = a[1];
+            if (v && v.g) { const g = v.g[0] === 'r' ? c.createRadialGradient.apply(c, v.g[1]) : c.createLinearGradient.apply(c, v.g[1]); for (let j = 0; j < v.s.length; j++) g.addColorStop(v.s[j][0], v.s[j][1]); v = g; }
+            c[a[0]] = v; continue;
+          }
+          if (k === 'drawImage') { const src = a[0].c != null ? cvs.get(a[0].c) : imgs.get(a[0].i); if (!src || !src.width || !src.height) continue; a[0] = src; c.drawImage.apply(c, a); continue; }
+          if ((k === 'fill' || k === 'stroke' || k === 'clip') && a.length && a[0] && a[0].p) a[0] = pathOf(a[0].p);
+          c[k].apply(c, a);
+        }
+      } catch (e) { err = String((e && e.message) || e); }
+      const ack = () => self.postMessage({ t: 'ack', n: m.n, ms: performance.now() - t0, err, sync: !!m.sync });
+      // (sync: answered only once the frame this batch painted has gone to the screen: two animation frames on)
+      if (m.sync && !err) raf(() => raf(ack)); else ack();
+    };
+  };
+  /* DECODER: createImageBitmap(file, { resize }) decodes off the main thread but scales ON it (5 ms for a desktop pack frame,
+     20 ms for a phone's at 3x). In a worker both happen there, and the finished bitmap is handed over, not copied. */
+  const decodeWorker = () => {
+    self.onmessage = ev => {
+      const m = ev.data, one = o => (o ? self.createImageBitmap(m.file, o).catch(() => self.createImageBitmap(m.file)) : self.createImageBitmap(m.file));
+      // (fit = [w, h]: the image covers that box and is never held larger; its own size is read from a first decode)
+      const big = !m.fit ? one(m.opt).then(bm => [bm, m.opt || null]) : self.createImageBitmap(m.file).then(b0 => {
+        const k = Math.min(1, Math.max(m.fit[0] / b0.width, m.fit[1] / b0.height));
+        if (k >= 0.92) return [b0, null];
+        const o = { resizeWidth: Math.round(b0.width * k), resizeHeight: Math.round(b0.height * k), resizeQuality: 'high' };
+        b0.close();
+        return one(o).then(bm => [bm, o]);
+      });
+      Promise.all([big, m.small ? self.createImageBitmap(m.file, m.small).catch(() => null) : null])
+        .then(r => self.postMessage({ id: m.id, bm: r[0][0], opt: r[0][1], sm: r[1] }, r[1] ? [r[0][0], r[1]] : [r[0][0]]), () => self.postMessage({ id: m.id }));
+    };
+  };
+  const DEC = { w: null, dead: false, n: 0, wait: new Map() };
+  // -> Promise<{ bm, sm }>; decoded here (as before) when there is no worker
+  const decodeOff = (file, opt, small, fit) => {
+    const here = () => {
+      const plain = () => createImageBitmap(file);
+      const sm = small ? createImageBitmap(file, small).catch(() => null) : Promise.resolve(null);
+      const big = !fit ? (opt ? createImageBitmap(file, opt).catch(plain) : plain()).then(bm => [bm, opt || null]) : plain().then(b0 => {
+        const k = Math.min(1, Math.max(fit[0] / b0.width, fit[1] / b0.height));
+        if (k >= 0.92) return [b0, null];
+        const o = { resizeWidth: Math.round(b0.width * k), resizeHeight: Math.round(b0.height * k), resizeQuality: 'high' };
+        b0.close();
+        return createImageBitmap(file, o).catch(plain).then(bm => [bm, o]);
+      });
+      return big.then(r => sm.then(s2 => ({ bm: r[0], opt: r[1], sm: s2 })), err => sm.then(s2 => { if (s2 && s2.close) s2.close(); throw err; }));
+    };
+    if (DEC.dead || !(window.Worker && window.Blob && window.URL)) return here();
+    if (!DEC.w) {
+      try {
+        const url = URL.createObjectURL(new Blob(['(' + decodeWorker.toString() + ')()'], { type: 'text/javascript' }));
+        DEC.w = new Worker(url);
+        const fail = () => { DEC.dead = true; const l = [...DEC.wait.values()]; DEC.wait.clear(); l.forEach(q => q.rej(new Error('decoder'))); try { DEC.w.terminate(); } catch (e) {} };
+        DEC.w.onmessage = ev => { const q = DEC.wait.get(ev.data.id); if (!q) return; DEC.wait.delete(ev.data.id); if (ev.data.bm) q.res({ bm: ev.data.bm, opt: ev.data.opt || null, sm: ev.data.sm || null }); else q.rej(new Error('decode')); };
+        DEC.w.onerror = ev => { if (ev && ev.preventDefault) ev.preventDefault(); fail(); };
+      } catch (e) { DEC.dead = true; return here(); }
+    }
+    return new Promise((res, rej) => { const id = ++DEC.n; DEC.wait.set(id, { res, rej }); try { DEC.w.postMessage({ id, file, opt, small, fit }); } catch (e) { DEC.wait.delete(id); rej(e); } }).catch(here);
+  };
+  // the file behind a URL, as a Blob. The loader (js/loader.js) fetches its critical set the same way and shares the
+  // answers (FDLoader.files): every file is requested once, by one kind of request.
+  const fileOf = url => {
+    let shared = null;
+    try { const fl = window.FDLoader && window.FDLoader.files; shared = fl && fl[new URL(url, document.baseURI).href]; } catch (e) {}
+    const own = () => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); });
+    return shared ? shared.catch(own) : own();
+  };
+  let RCUR = null;
+  const pathFor = c => (c && c.newPath ? c.newPath() : new Path2D());
+  const makeRemote = onDead => {
+    if (!(window.Worker && window.OffscreenCanvas && window.Blob && window.createImageBitmap && window.WeakMap && window.URL
+      && HTMLCanvasElement.prototype.transferControlToOffscreen && OffscreenCanvas.prototype.transferToImageBitmap)) return null;
+    let w = null, url = '';
+    try { url = URL.createObjectURL(new Blob(['(' + remoteWorker.toString() + ')()'], { type: 'text/javascript' })); w = new Worker(url); } catch (e) { return null; }
+    const R = { on: true, pend: 0, n: 0, acks: 0, ms: 0, sentAt: 0, onAck: null };
+    let q = [], ids = 0, batch = 0;
+    const imgs = new WeakMap();
+    const fr = window.FinalizationRegistry ? new FinalizationRegistry(id => { if (R.on) q.push([0, 'free', [id]]); }) : null;
+    const kill = why => {
+      if (!R.on) return;
+      R.on = false; q = []; R.pend = 0;
+      try { w.terminate(); } catch (e) {}
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      if (why) { try { console.warn('[fd] wall worker off: ' + why); } catch (e) {} if (onDead) onDead(why); }
+    };
+    w.onmessage = ev => {
+      const m = ev.data;
+      if (!m || m.t !== 'ack' || !R.on) return;
+      R.pend = Math.max(0, R.pend - 1); R.acks++; R.ms += (m.ms - R.ms) * 0.2;
+      if (m.err) kill(m.err); else if (R.onAck) R.onAck(m);
+    };
+    w.onerror = ev => { if (ev && ev.preventDefault) ev.preventDefault(); kill('error ' + ((ev && ev.message) || '')); };
+    function RPath() { this.id = ++ids; this.d = []; this.b = -1; }
+    ['moveTo', 'lineTo', 'closePath', 'rect', 'arc', 'ellipse', 'bezierCurveTo', 'quadraticCurveTo'].concat(Path2D.prototype.roundRect ? ['roundRect'] : [])
+      .forEach(k => { RPath.prototype[k] = function (...a) { this.d.push([k, a]); }; });
+    function RGrad(k, a) { this.k = k; this.a = a; this.s = []; }
+    RGrad.prototype.addColorStop = function (o, c) { this.s.push([o, c]); };
+    const imgId = src => {
+      let id = imgs.get(src);
+      if (id) return id;
+      id = ++ids; imgs.set(src, id);
+      try {
+        if (window.ImageBitmap && src instanceof ImageBitmap) w.postMessage({ t: 'img', id, bm: src });      // (a copy: the page keeps its own)
+        else {
+          const oc = new OffscreenCanvas(src.naturalWidth || src.width, src.naturalHeight || src.height);
+          oc.getContext('2d').drawImage(src, 0, 0);
+          const bm = oc.transferToImageBitmap();
+          w.postMessage({ t: 'img', id, bm }, [bm]);
+        }
+        if (fr) fr.register(src, id, src);
+      } catch (e) { kill('image ' + ((e && e.message) || e)); }
+      return id;
+    };
+    function RCanvas(id, cw, ch) { this.id = id; this._w = cw; this._h = ch; this._c = new RCtx(this); }
+    Object.defineProperty(RCanvas.prototype, 'width', { get() { return this._w; }, set(v) { v |= 0; if (v !== this._w) { this._w = v; q.push([this.id, 'size', [this._w, this._h]]); } } });
+    Object.defineProperty(RCanvas.prototype, 'height', { get() { return this._h; }, set(v) { v |= 0; if (v !== this._h) { this._h = v; q.push([this.id, 'size', [this._w, this._h]]); } } });
+    RCanvas.prototype.getContext = function () { return this._c; };
+    function RCtx(cv) { this.canvas = cv; this._id = cv.id; this._v = {}; }
+    const P = RCtx.prototype;
+    P.newPath = () => new RPath();
+    P.createRadialGradient = (...a) => new RGrad('r', a);
+    P.createLinearGradient = (...a) => new RGrad('l', a);
+    P.drawImage = function (src, ...a) { q.push([this._id, 'drawImage', [src instanceof RCanvas ? { c: src.id } : { i: imgId(src) }].concat(a)]); };
+    ['setTransform', 'translate', 'scale', 'rotate', 'save', 'restore', 'clearRect', 'fillRect', 'strokeRect', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'rect', 'arc', 'ellipse', 'roundRect']
+      .forEach(k => { P[k] = function (...a) { q.push([this._id, k, a]); }; });
+    ['fill', 'stroke', 'clip'].forEach(k => {
+      P[k] = function (...a) {
+        // (a path travels with the first call of a batch that uses it)
+        if (a[0] instanceof RPath) { const pt = a[0]; a[0] = { p: pt.b === batch ? [pt.id] : [pt.id, pt.d] }; pt.b = batch; }
+        q.push([this._id, k, a]);
+      };
+    });
+    ['globalAlpha', 'globalCompositeOperation', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineJoin', 'lineCap', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY', 'filter', 'imageSmoothingEnabled', 'imageSmoothingQuality']
+      .forEach(k => Object.defineProperty(P, k, { get() { return this._v[k]; }, set(v) { this._v[k] = v; q.push([this._id, '=', [k, v instanceof RGrad ? { g: [v.k, v.a], s: v.s.slice() } : v]]); } }));
+    R.canvas = (cw = 1, ch = 1, opt) => { const id = ++ids; try { w.postMessage({ t: 'cv', id, w: cw, h: ch, opt }); } catch (e) { kill('canvas'); } return new RCanvas(id, cw, ch); };
+    R.adopt = (el, opt) => { const cw = el.width, ch = el.height, off = el.transferControlToOffscreen(), id = ++ids; w.postMessage({ t: 'cv', id, off, opt }, [off]); return new RCanvas(id, cw, ch); };
+    R.flush = sync => {
+      if (!R.on || !q.length) return false;
+      const m = { t: 'run', n: ++R.n, q, sync: !!sync };
+      q = []; batch++; R.pend++; R.sentAt = performance.now();
+      try { w.postMessage(m); } catch (e) { kill('post ' + ((e && e.message) || e)); return false; }
+      return true;
+    };
+    R.busy = () => R.pend >= 1;
+    // an image the page also holds, handed over as its file: decoded in the worker, no copy made on the main thread
+    R.imgFile = (src, file, opt) => {
+      if (!R.on || !src || imgs.get(src)) return;
+      const id = ++ids; imgs.set(src, id);
+      try { w.postMessage({ t: 'imgf', id, file, opt }); if (fr) fr.register(src, id, src); } catch (e) { imgs.delete(src); }
+    };
+    R.free = src => { const id = src && imgs.get(src); if (id && R.on) { imgs.delete(src); if (fr) fr.unregister(src); q.push([0, 'free', [id]]); } };
+    R.kill = kill;
+    R.destroy = () => { onDead = null; kill(''); };
+    return R;
+  };
+
+  /* =====================================================================
      LIGHT: one multiply group with two depths (near = crisp species branch, far = soft canopy) + sunflecks.
      Used by the pinned stage (drifting) and by every page of the static book (still).
      ===================================================================== */
@@ -400,36 +594,55 @@
   const mapScale = () => Math.min(PHONE_ASSET() ? 2 : 1.5, window.devicePixelRatio || 1);
   const mapOf = name => {
     const key = name + (PHONE_ASSET() ? '|m' : '');
-    const e = mapStore[key] || (mapStore[key] = { im: null, p: null, img: null });
-    if (!e.p) e.p = (e.img ? Promise.resolve(e.img) : maskURL(name).then(u => (u ? new Promise((res, rej) => {
-      // (same request mode as the loader's and as a CSS mask: one fetch, one cache entry)
+    const e = mapStore[key] || (mapStore[key] = { im: null, p: null, img: null, file: null });
+    if (e.p) return e;
+    if (window.fetch && window.createImageBitmap && window.Blob) {
+      // Drawn as an ImageBitmap made from the file itself: decoded and scaled off the main thread, never larger than it is
+      // shown (createImageBitmap(<img>) decodes on the main thread: 20-40 ms a map, inside the turn that first drew it)
+      const fit = [innerWidth * 1.24 * mapScale(), innerHeight * 1.24 * mapScale()];
+      e.p = (e.file ? Promise.resolve(e.file) : maskURL(name).then(u => (u ? fileOf(u) : null))).then(file => {
+        if (!file) return null;
+        e.file = file;
+        return decodeOff(file, null, null, fit).then(r => { e.im = r.bm; if (RCUR) RCUR.imgFile(r.bm, file, r.opt || undefined); return e.im; });
+      }).catch(() => null);
+      return e;
+    }
+    e.p = (e.img ? Promise.resolve(e.img) : maskURL(name).then(u => (u ? new Promise((res, rej) => {
       const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async'; im.onload = () => res(im); im.onerror = rej; im.src = u;
     }) : null))).then(im => {
       if (!im) return null;
       e.img = im;
-      // Drawn as an ImageBitmap: decoded once, off the main thread, never larger than it is shown (a map straight from an
-      // <img> was decoded again inside the first frame that drew it: one 40 ms frame in every page turn)
-      const w0 = im.naturalWidth, h0 = im.naturalHeight;
-      const k = Math.min(1, mapScale() * Math.max(innerWidth * 1.24 / w0, innerHeight * 1.24 / h0));
-      const done = bm => { e.im = bm || im; return e.im; };
-      if (!window.createImageBitmap) return (im.decode ? im.decode().then(() => done(null), () => done(null)) : done(null));
-      const opt = k < 0.92 ? { resizeWidth: Math.round(w0 * k), resizeHeight: Math.round(h0 * k), resizeQuality: 'high' } : undefined;
-      return (opt ? createImageBitmap(im, opt) : createImageBitmap(im)).then(done, () => done(null));
+      const done = () => { e.im = im; return e.im; };
+      return im.decode ? im.decode().then(done, done) : done();
     }).catch(() => null);
     return e;
   };
   // a branch two pages away: its bitmap is released (the fetched image stays, so it comes back without the network)
   const dropMap = name => {
     const e = mapStore[name + (PHONE_ASSET() ? '|m' : '')];
-    if (!e || !e.im || !e.img) return;
+    if (!e || !e.im || !(e.img || e.file)) return;
+    if (RCUR) RCUR.free(e.im);
     if (e.im !== e.img && e.im.close) e.im.close();
     e.im = null; e.p = null;
   };
-  const makeCanvasLight = (host, geo, changed) => {
+  const makeCanvasLight = (host, geo, changed, RC, opaqueT) => {
     const box = div('fd-light fd-light--cv');
     host.insertBefore(box, host.firstChild);
     const wall = document.createElement('canvas'); wall.className = 'fd-wall'; wall.setAttribute('aria-hidden', 'true'); box.appendChild(wall);
-    const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; return { cv, c: cv.getContext('2d'), key: '' }; };
+    let wallT = null, tEl = null;
+    if (RC && RC.on) {
+      try {
+        tEl = document.createElement('canvas'); tEl.className = 'fd-wall fd-wall--t'; tEl.setAttribute('aria-hidden', 'true');
+        // (where no layered rest can lie under it, the remote wall is an opaque canvas: nothing is blended or drawn beneath)
+        wallT = RC.adopt(tEl, opaqueT ? { alpha: false } : undefined);
+        wall.style.visibility = 'hidden';                 // (shown with its first frame: an unpainted opaque canvas is black)
+      } catch (e) { tEl = null; wallT = null; RC.kill(''); }
+    }
+    // (scratch canvases follow the wall they are drawn onto: in the worker with the remote wall, else here; `local` = always here)
+    const mk = local => {
+      if (RC && RC.on && !local) { const rc = RC.canvas(1, 1); return { cv: rc, c: rc.getContext('2d'), key: '' }; }
+      const cv = document.createElement('canvas'); cv.width = cv.height = 1; return { cv, c: cv.getContext('2d'), key: '' };
+    };
     let S = mk(), SB = mk();                 // the shade group of the open page; of the page arriving (during a turn only)
     const Fk = mk(), Tn = mk();              // the flecks, and their small colour field
     // While a page turns the leaves stand still. The light of the page being left (S, as it stood at rest) and of the page
@@ -441,7 +654,7 @@
       near: [0, 0, 0, 0], far: [0, 0, 0], fl: [0, 0, 0], kin: null, fr: [0, 0, 0, 0, 0], li: 1, still: false
     };
     const farE = mapOf('far'), fleckE = mapOf('fleck');
-    [farE, fleckE].forEach(e => e.p.then(changed));
+    [farE, fleckE].forEach(e => { e.p.then(changed); if (window.FDLoader && window.FDLoader.add && !window.FDLoader.loaded) window.FDLoader.add(e.p, 1); });
     const XF = 300;
     const xk = () => (st.old ? clamp((performance.now() - st.xt0) / XF) : 1);
     const fit = (q, w, h) => { if (q.cv.width !== w || q.cv.height !== h) { q.cv.width = w; q.cv.height = h; q.key = ''; } };
@@ -501,7 +714,7 @@
       const LW = g.SW * 1.24, LH = g.SH * 1.24, k = Math.max(LW / im.width, LH / im.height), w = im.width * k * g.s, h = im.height * k * g.s;
       const X0 = g.s * (-0.12 * g.SW - (1 - st.li) * g.SW * 0.03 + st.fl[0] / 100 * LW + st.fl[2] + (LW - im.width * k) / 2);
       const Y0 = g.s * (-0.12 * g.SH - (1 - st.li) * g.SH * 0.02 + st.fl[1] / 100 * LH + (LH - im.height * k) / 2);
-      const path = new Path2D();
+      const path = pathFor(Fk.c);
       cells.runs.forEach(([x0, y, x1]) => {
         const ax = Math.max(0, Math.floor(X0 + x0 / cells.GW * w) - 1), ay = Math.max(0, Math.floor(Y0 + y / cells.GH * h) - 1);
         const bx = Math.min(g.fw, Math.ceil(X0 + x1 / cells.GW * w) + 1), by = Math.min(g.fh, Math.ceil(Y0 + (y + 1) / cells.GH * h) + 1);
@@ -544,10 +757,21 @@
        as cutting h out of the shade); the flecks above, quiet inside a shade pool; the plate's cream margin is painted on
        the wall and clips the group and the flecks. Until a page's three pictures are encoded and decoded (a few hundred ms,
        once per page) the page rests as before, repainted with its leaves. */
-    const R = { on: false, tmp: mk(), patch: mk(), tk: '', sk: '', cache: new Map(), busy: false, el: null, mounted: '' };
+    const R = { on: false, cls: false, hide: 0, tmp: mk(true), patch: mk(true), tk: '', sk: '', cache: new Map(), busy: false, el: null, mounted: '' };
     const rs = div('fd-rs'), rf = div('fd-rf');
     R.patch.cv.className = 'fd-patch'; R.patch.cv.setAttribute('aria-hidden', 'true');
     box.append(rs, R.patch.cv, rf);
+    // The remote wall (wallT) lies over this one and over the resting layers. Whatever is painted while the page is not a
+    // layered rest goes to it; a layered rest is painted here (wall alone) with the layers above, and wallT is then cleared.
+    // Both switches are a frame of wallT itself (its first opaque frame covers, its clear uncovers), so the two threads
+    // never have to present in the same frame.
+    if (tEl) box.appendChild(tEl);
+    // the resting layers are shown at once, and hidden only when the remote wall that replaces them is on the screen
+    const setRest = on => {
+      R.on = on;
+      if (on) { R.hide = 0; if (!R.cls) { R.cls = true; box.classList.add('is-rest'); } }
+      else if (R.cls) { if (wallT) R.hide = 1; else { R.cls = false; box.classList.remove('is-rest'); } }
+    };
     const restBase = () => !st.still && !st.old && !st.kin && st.li === 1 && st.fr[0] === st.fr[1] && (st.fr[0] === 0 || st.fr[0] === 1)
       && !!(farE.im && fleckE.im && st.cur && st.cur.e.im);
     // the three pictures the open page needs: [key, map, transform, colour]
@@ -651,6 +875,19 @@
     const side = q => ({ farO: q.farO, cur: { name: q.near, pose: q.pose || null, e: mapOf(q.near) }, old: null, k1: 1, sun: q.holes ? q.sun : 0, holes: q.holes || null, shade: q.shade });
     const api = {
       box, wall, canvas: true,
+      get wallT() { return wallT; },
+      // (before a wall frame: a layered rest that can no longer be shown as layers is given up here, so the frame knows its canvas)
+      settle() { if (R.on && !(restBase() && R.spec)) setRest(false); },
+      takeHide() { if (R.hide === 1) { R.hide = 2; return true; } return false; },
+      restHidden() { if (R.hide && !R.on) { R.cls = false; box.classList.remove('is-rest'); R.hide = 0; } },
+      // the worker is gone: everything is painted here again, on canvases of this thread
+      relocal() {
+        [S, SB, Fk, Tn].forEach(o => { const l = mk(true); o.cv = l.cv; o.c = l.c; o.key = ''; });
+        cellKey = ''; cellPath = null;
+        if (tEl) tEl.remove();
+        tEl = null; wallT = null; wall.style.visibility = '';
+        if (R.hide) { R.hide = 0; if (!R.on) { R.cls = false; box.classList.remove('is-rest'); } }
+      },
       species(name, instant, p) {
         if (st.cur && st.cur.name === name) { st.cur.pose = p || null; return; }
         const e = mapOf(name);
@@ -675,7 +912,7 @@
       rest(want) {
         R.spec = want && restBase() ? restReady() : null;
         const on = !!R.spec;
-        if (on !== R.on) { R.on = on; box.classList.toggle('is-rest', on); }
+        if (on !== R.on) setRest(on);
         return on;
       },
       get layered() { return R.on; },
@@ -692,7 +929,7 @@
           // the arriving page's light becomes the open page's (same pose: the first frame at rest composes nothing)
           if (st.x && st.x.k > 0.5) { const t = S; S = SB; SB = t; }
           st.x = null; SB.cv.width = SB.cv.height = 1; SB.key = '';
-        } else if (R.on) { R.on = false; box.classList.remove('is-rest'); }
+        } else if (R.on) setRest(false);
       },
       // the turn itself: the light of page A (being left) and of page B (arriving), each { id, shade, o, farO, near, pose,
       // holes, sun }, cross-fading by k. Their branches are fetched here if they are not in yet.
@@ -719,11 +956,11 @@
       // paints the leaf light over the wall that `c` already holds
       paint(c) {
         const g = geo();
-        if (R.on && !(restBase() && R.spec)) { R.on = false; box.classList.remove('is-rest'); }
+        if (R.on && !(restBase() && R.spec)) setRest(false);
         if (R.on) {
           // (the cream margin of a plate lies over the gutter shade and the pools as well: here it goes straight onto the wall)
           if (st.fr[0] === 1) {
-            const m = Math.round(g.margin * g.s), ring = new Path2D();
+            const m = Math.round(g.margin * g.s), ring = pathFor(c);
             ring.rect(0, 0, g.fw, g.fh); ring.rect(m, m, g.fw - 2 * m, g.fh - 2 * m);
             c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = CONFIG.cream; c.fill(ring, 'evenodd');
           }
@@ -791,7 +1028,7 @@
         /* the cream page margin lies over the leaf light; between paper and a plate it follows the colour front */
         const f = st.fr;
         if (f[0] > 0.003 || f[1] > 0.003) {
-          const m = Math.round(g.margin * g.s), ring4 = new Path2D();
+          const m = Math.round(g.margin * g.s), ring4 = pathFor(c);
           ring4.rect(0, 0, g.fw, g.fh); ring4.rect(m, m, g.fw - 2 * m, g.fh - 2 * m);
           c.globalAlpha = 1;
           if (f[0] === f[1]) { c.globalAlpha = f[0]; c.fillStyle = CONFIG.cream; }
@@ -1064,19 +1301,52 @@
     let LAYERS = Q.has('layers') ? Q.get('layers') !== '0' : PHONE;        // (?layers=0 / 1: debug)
     let dbgHold = false;
     // (measurement hooks: switch the resting light between layers and wall, stop the drift where it is)
-    FDBook.debug = { layers: v => { LAYERS = !!v; kick(); }, hold: v => { dbgHold = !!v; }, w0: v => { W0.off = !v; }, get fast() { return fast; }, get bakeMs() { return +bakeMs.toFixed(2); }, get layered() { return !!light.layered; } };
-    const light = CV_LIGHT ? makeCanvasLight(stage, () => ({ SW, SH, s: fdpr, fw, fh, margin }), () => { lastWall = ''; kick(); }) : makeLight(stage, { withWall: true });
+    FDBook.debug = { get pack() { return { mode: bmMode, w: cw, h: ch, held: frames.map(a => a.filter(e => e && e.bm).map(e => e.key)) }; }, get wall() { return RC ? { on: RC.on, sent: RC.n, done: RC.acks, ms: +RC.ms.toFixed(2), pend: RC.pend } : null; }, layers: v => { LAYERS = !!v; kick(); }, hold: v => { dbgHold = !!v; }, w0: v => { W0.off = !v; }, get fast() { return fast; }, get bakeMs() { return +bakeMs.toFixed(2); }, get layered() { return !!light.layered; } };
+    // the wall of the stepped book is rastered in a worker (see REMOTE CANVAS); ?u= and ?nosnap paint here, as ?worker=0 does
+    const RC = CV_LIGHT && STEP && Q.get('worker') !== '0' ? makeRemote(() => { if (!ac.signal.aborted) wallLocal(); }) : null;
+    RCUR = RC;
+    const light = CV_LIGHT ? makeCanvasLight(stage, () => ({ SW, SH, s: fdpr, fw, fh, margin }), () => { lastWall = ''; kick(); }, RC, !LAYERS && !Q.has('layers')) : makeLight(stage, { withWall: true });
     const wctx = light.wall.getContext('2d', CV_LIGHT ? { alpha: false } : undefined);
-    const GS = 4, gcv = document.createElement('canvas'), gctx = gcv.getContext('2d');     // the flood's soft passes, 1/GS of the wall
-    const acv = document.createElement('canvas'), actx = acv.getContext('2d');             // ... gathered here, and laid on the wall in one stretch
-    const cast = document.createElement('canvas'); cast.className = 'fd-cast'; cast.setAttribute('aria-hidden', 'true');
+    let tctx = light.wallT ? light.wallT.getContext('2d') : null, tShown = false, tRest = 0, wallReady = !tctx, wallSeen = !tctx, stallAt = 0;
+    const GS = 4;
+    let gcv, gctx, acv, actx;                             // the flood's soft passes, 1/GS of the wall; gathered in acv and laid on the wall in one stretch
+    const mkFlood = () => {
+      const one = () => (RC && RC.on && tctx ? RC.canvas(1, 1) : document.createElement('canvas'));
+      gcv = one(); gctx = gcv.getContext('2d'); acv = one(); actx = acv.getContext('2d');
+    };
+    mkFlood();
+    if (RC) RC.onAck = m => {
+      wallReady = true;
+      // (the first remote frame after a layered rest is on the screen: the layers under it can go)
+      if (m.sync) requestAnimationFrame(() => requestAnimationFrame(() => { if (!ac.signal.aborted && CV_LIGHT) light.restHidden(); }));
+      kick();
+    };
+    // the worker failed or stalled: the wall comes back to this thread, on canvases of its own, and is painted at once
+    const wallLocal = () => {
+      tctx = null; tShown = false; wallReady = wallSeen = true;
+      if (CV_LIGHT) light.relocal();
+      mkFlood();
+      W0.cv = null; W0.c = null; W0.key = W0.pend = '';
+      fw = fh = 0; lastWall = '';
+      measure(); kick();
+    };
+    // The cast shadow is composed in `cast` (a scratch canvas) and shown as two multiply layers cut from it: the band beside
+    // the pack (castR) and the band under it (castB). The part of the shadow that lies behind the pack's own pixels is not
+    // put on the screen at all: a multiply layer costs a software compositor every pixel it covers, shaded or not, and one
+    // layer over the pack and its surroundings was most of a frame's compositing on a large screen.
+    const cast = document.createElement('canvas');
+    const mkBand = () => { const cv = document.createElement('canvas'); cv.className = 'fd-cast'; cv.setAttribute('aria-hidden', 'true'); return cv; };
+    const castR = mkBand(), castB = mkBand(), rctx = castR.getContext('2d'), bctx = castB.getContext('2d');
+    // (the two bands overlap under the pack's base by OV cast px and cross-fade there, one rising as the other falls: no
+    //  edge of either layer carries any shade, so nothing depends on how a compositor snaps two layers that touch)
+    const CB = { ry0: 0, by0: 0, bw: 1, rw: 1, rwN: 1, rwW: 1, rx0: 0, ov: 12, wide: false, k: '' };      // band geometry, in cast px
     const turn = div('fd-turn');
     const canvas = document.createElement('canvas'); canvas.className = 'fd-pack';
     turn.appendChild(canvas);
     const chipsLayer = div('fd-chips');
     const hit = document.createElement('button');
     hit.type = 'button'; hit.className = 'pack-hit'; hit.setAttribute('aria-label', 'Хрустнуть');
-    stage.append(cast, turn, chipsLayer, hit);
+    stage.append(castR, castB, turn, chipsLayer, hit);
     const ctx = canvas.getContext('2d');
     const sctx = cast.getContext('2d');
 
@@ -1108,7 +1378,10 @@
     const have = CONFIG.flavors.map(seqList);
     let hd = CONFIG.flavors.map(() => null), hdOn = false, heroHd = false;
     const seqDir = f => dirOf((A.seq && A.seq[f] && A.seq[f].sd && A.seq[f].sd.dir) || `a/seq/${f}/`);
-    const frames = CONFIG.flavors.map(() => new Array(72).fill(null));       // {sd, hd}
+    // A frame is kept as its file (a Blob: a few KB) and, for the flavours a step can draw, as an ImageBitmap decoded and
+    // scaled OFF the main thread to the exact device-pixel size of the pack canvas (bm). A frame of the turn is then a plain
+    // copy: no decode, no resampling and no scale cache inside the frame that draws it (PLAN-info 12.4).
+    const frames = CONFIG.flavors.map(() => new Array(72).fill(null));       // {sd, hd: Blob (or a decoded <img> without fetch/createImageBitmap), bm, key, mk}
     const fronts = CONFIG.flavors.map(f => { const im = new Image(); const q = A.front && A.front[f]; im._src = (q && ((PHONE && q.src_m) || q.src)) || `a/pouch/front_${f}${PHONE ? '_m' : ''}.webp`; im._alt = null; return im; });
     let current = 0, gate = 0, active = 0, started = false, packDirty = true, packReady = false;
     const bootAt = performance.now();
@@ -1157,8 +1430,9 @@
       const im = new Image(); im.decoding = 'async'; im.src = src;
       (im.decode ? im.decode() : Promise.reject()).then(() => {
         if (im.naturalHeight < Math.min(1000, ch * 0.98) || im.naturalHeight <= 720 || Math.abs(im.naturalWidth / im.naturalHeight - 0.75) > 0.01) return;
+        // (no second request for the file: its bitmap is made from the <img> itself, once, and kept while the size holds)
         const slot = frames[0][heroK] || (frames[0][heroK] = {});
-        im._keep = true; slot.hd = im; packDirty = true; kick();
+        im._keep = true; slot.hd = im; syncBm();
         for (let j = jobs.length - 1; j >= 0; j--) if (jobs[j].hd && jobs[j].f === 0 && jobs[j].k === heroK) jobs.splice(j, 1);
       }, () => { heroHd = false; });
     };
@@ -1185,9 +1459,10 @@
       if (!hdOn) return;
       frames.forEach((arr, fi) => {
         const farAway = Math.abs(fi - current) > 1;
-        arr.forEach((e, k) => { if (!e) return; if (farAway && e.hd && !e.hd._keep) { e.hd = null; packDirty = true; } });
+        arr.forEach((e, k) => { if (!e) return; if (farAway && e.hd && !e.hd._keep) { e.hd = null; } });
         if (hd[fi]) hd[fi].set.forEach(k => hdJob(fi, k));
       });
+      syncBm();
     };
     const pump = () => {
       while (active < (SLOW ? 3 : 6) && jobs.length) {
@@ -1206,29 +1481,120 @@
       const lk = job.f + ':' + job.k;
       if (job.hd) loading.add(lk); else sdBusy[job.f]++;
       active++;
-      const im = new Image(); im.decoding = 'async';
       const fid = CONFIG.flavors[job.f];
-      im.src = `${job.hd ? hd[job.f].dir : seqDir(fid)}${pad2(job.k + 1)}.webp`;
-      const done = ok => {
+      const done = file => {
         active--;
         if (job.hd) loading.delete(lk); else sdBusy[job.f]--;
-        if (ok && job.hd && Math.abs(job.f - current) > 1) ok = false;      // arrived after the reader moved on: not kept
-        if (ok) { const slot = frames[job.f][job.k] || (frames[job.f][job.k] = {}); slot[job.hd ? 'hd' : 'sd'] = im; packDirty = true; kick(); }
+        if (file && job.hd && Math.abs(job.f - current) > 1) file = null;      // arrived after the reader moved on: not kept
+        if (file) { const slot = frames[job.f][job.k] || (frames[job.f][job.k] = {}); slot[job.hd ? 'hd' : 'sd'] = file; syncBm(); }
         pump();
       };
-      (im.decode ? im.decode() : new Promise((res, rej) => { im.onload = res; im.onerror = rej; })).then(() => done(true), () => done(false));
+      grab(`${job.hd ? hd[job.f].dir : seqDir(fid)}${pad2(job.k + 1)}.webp`).then(done, () => done(null));
     };
+    /* --- bitmaps: every frame a step will draw is decoded and scaled before the step starts --- */
+    const BM = !!(window.fetch && window.createImageBitmap && window.Blob);
+    // the file of a frame: a Blob (decoded later, off the main thread); without fetch or createImageBitmap, a decoded <img>
+    const grab = url => {
+      const viaImg = () => { const im = new Image(); im.decoding = 'async'; im.src = url; return (im.decode ? im.decode() : new Promise((res, rej) => { im.onload = res; im.onerror = rej; })).then(() => im); };
+      return BM ? fileOf(url).catch(viaImg) : viaImg();
+    };
+    // how much may be held at the exact size: all frames of three flavours (3); all of the open flavour and of the one ahead
+    // plus the rest and sway frames of the one behind (2); the rest and sway frames of all three (1); or those of the open
+    // flavour alone (0). The others are held as decoded bitmaps at the file's own size (still no decode in a frame).
+    let bmMode = 3, aim = -1;
+    const NAT = 540 * 720 * 4;
+    const planBm = () => {
+      const px = cw * ch * 4, n = PHONE || SLOW ? 9 : 25, ns = PHONE || SLOW ? 4 : 13;
+      const dm = navigator.deviceMemory || 8, B = (PHONE ? 160e6 : 240e6) * (dm <= 2 ? 0.4 : dm <= 4 ? 0.7 : 1);
+      bmMode = 3 * n * px <= B ? 3 : 2 * n * px + ns * px + (n - ns) * NAT <= B ? 2 : 3 * (ns * px + (n - ns) * NAT) <= B ? 1 : 0;
+    };
+    const restFrame = (f, k) => { const d = degOfK(k); return Math.abs(d) <= 32 || (f === 0 && Math.abs(d - SUN.heroDeg) <= 12) || (f === N - 1 && Math.abs(d - SUN.landDeg) <= 12); };
+    // the bitmap a frame should be held as right now ('' = none: a flavour two or more pages away keeps its files only)
+    const wantBm = (f, k, e) => {
+      if (!(Math.abs(f - current) <= 1 || f === aim || (e.pin && performance.now() - e.pin < 20000) || (e.hd && e.hd._keep))) return '';
+      if (!BM) return 'img';
+      if (e.hd && e.hd._keep && cw > 0) return `h${cw}x${ch}`;      // (the title pose in HD: the page's own hero image, made once)
+      const exact = cw > 0 && (bmMode === 3 || (bmMode === 2 && (f === current || f === current + 1 || f === aim)) || (restFrame(f, k) && (bmMode >= 1 || f === current)));
+      return exact ? `${e.hd ? 'h' : 's'}${cw}x${ch}` : (e.sd ? 'sn' : 'hn');
+    };
+    const mkQ = []; let mkOn = 0;
+    const freeBm = bm => { if (bm) { bm._sil = null; if (bm._small && bm._small.close) bm._small.close(); bm._small = null; if (bm.close) bm.close(); } };
+    const makeBm = (file, key) => {
+      const m = /^[hs](\d+)x(\d+)$/.exec(key);
+      if (!(window.Blob && file instanceof Blob)) {
+        // a decoded <img>: used as it is without createImageBitmap; the page's hero image is scaled here, once
+        if (!BM || !m) return Promise.resolve(file);
+        return createImageBitmap(file, { resizeWidth: +m[1], resizeHeight: +m[2], resizeQuality: 'high' }).catch(() => file);
+      }
+      // (with it, the frame at the size of the cast-shadow canvas: its silhouette is then made from a few thousand pixels,
+      //  not by shrinking the whole frame on the main thread)
+      const small = castH > 8 ? { resizeWidth: Math.round(castH * 0.75), resizeHeight: castH, resizeQuality: 'medium' } : null;
+      return decodeOff(file, m ? { resizeWidth: +m[1], resizeHeight: +m[2], resizeQuality: 'high' } : null, small).then(r => { if (r.sm) r.bm._small = r.sm; return r.bm; });
+    };
+    const pumpBm = () => {
+      // while a page turns, only what the turn itself is missing is made; refinements (HD, a new size) wait for the page to rest
+      const busy = !!(step || book.cut);
+      while (mkOn < 3 && mkQ.length) {
+        let bi = -1, bs = Infinity;
+        for (let i = 0; i < mkQ.length; i++) {
+          const q = mkQ[i], e = frames[q.f][q.k];
+          if (busy && !e.pin && (e.bm || !(q.f === current || q.f === aim))) continue;
+          const d = Math.abs(degOfK(q.k)), hold = q.k === 0 || (q.f === 0 && q.k === heroK) || (q.f === N - 1 && q.k === landK);
+          const sc = (e.bm ? 1000 : 0) + (q.f === aim ? 0 : q.f === current ? 40 : 80) + (hold ? 0 : q.k === EDGE_K ? 1 : 2 + d / 5);
+          if (sc < bs) { bs = sc; bi = i; }
+        }
+        if (bi < 0) return;
+        const q = mkQ.splice(bi, 1)[0], e = frames[q.f][q.k], key = e.mk;
+        if (!key || key !== wantBm(q.f, q.k, e)) { e.mk = ''; continue; }
+        mkOn++;
+        const src = key[0] === 'h' ? e.hd : e.sd || e.hd;
+        makeBm(src, key).then(bm => bm, () => null).then(bm => {
+          mkOn--;
+          if (e.mk === key) e.mk = '';
+          if (bm && wantBm(q.f, q.k, e) === key && !ac.signal.aborted) {
+            const old = e.bm;
+            bm._id = q.f + ':' + q.k + ':' + key; e.bm = bm; e.key = key;
+            if (old && old !== bm) freeBm(old);
+            castWarm(bm);
+            packDirty = true; lastCast = ''; kick();
+          } else if (bm && bm !== e.bm) freeBm(bm);      // (no longer wanted as this)
+          syncBm();
+        });
+      }
+    };
+    // brings every frame's bitmap in line with what it should be held as (cheap: called when a file arrives, when the open
+    // flavour changes and when the canvas is resized; never from the frame loop)
+    const syncBm = () => {
+      const turning = !!(step || book.cut);                // (releasing waits for the page to rest: arrive() syncs again)
+      for (let f = 0; f < N; f++) for (let k = 0; k < 72; k++) {
+        const e = frames[f][k];
+        if (!e || !(e.sd || e.hd)) continue;
+        const w = wantBm(f, k, e);
+        if (!w) { if (e.bm && !turning) { freeBm(e.bm); e.bm = null; e.key = ''; packDirty = true; } e.mk = ''; continue; }
+        if (e.key === w || e.mk === w) continue;
+        const queued = !!e.mk;
+        e.mk = w;
+        if (!queued || !mkQ.some(q => q.f === f && q.k === k)) mkQ.push({ f, k });
+      }
+      pumpBm();
+    };
+    const drawable = (f, k) => { const e = frames[f][k]; return !!(e && e.bm); };
+    const setAim = f => { if (aim !== f) { aim = f; syncBm(); } };
     const startLoading = () => { if (!started) { started = true; pump(); } };
     // a jump target announced ahead (pointer over the switch, focus, touch): its landing frame is fetched and decoded at once,
     // past the gates, so the cut that follows never waits (one coarse frame, ~25 KB)
     const prefetch = to => {
       const fb = clamp(to - 1, 0, N - 1), ks = [kOfDeg(holdDeg(to)), 0];
+      // (their bitmaps are made at once, whichever flavour is open, and kept for 20 s)
+      const pinAt = performance.now();
+      [EDGE_K, ks[0], 0].forEach(k => { const e = frames[fb][k] || (frames[fb][k] = {}); e.pin = pinAt; });
+      syncBm();
       // ... and the target's own foil edge (13 KB): if the cut has to wait edge-on, it waits as the flavour it is turning into
       const ek = EDGE_K;
-      const ei = frames[fb][ek] ? -1 : jobs.findIndex(j => !j.hd && j.f === fb && j.k === ek);
+      const ei = frames[fb][ek] && frames[fb][ek].sd ? -1 : jobs.findIndex(j => !j.hd && j.f === fb && j.k === ek);
       if (ei >= 0) run(jobs.splice(ei, 1)[0]);
       for (const k of ks) {
-        if (frames[fb][k]) return;
+        if (frames[fb][k] && (frames[fb][k].sd || frames[fb][k].hd)) return;
         const i = jobs.findIndex(j => !j.hd && j.f === fb && j.k === k);
         if (i >= 0) { run(jobs.splice(i, 1)[0]); return; }
       }
@@ -1255,11 +1621,11 @@
     const pick = (f, k, sharp) => {
       const arr = frames[f];
       const e = arr[k];
-      if (e) { if (sharp && e.hd) return e.hd; if (e.sd) return e.sd; if (e.hd) return e.hd; }
+      if (e && e.bm) return e.bm;
       for (let d = 1; d <= 36; d++) {
         const a = (k + d) % 72, b = (k - d + 72) % 72;
-        if (inFront(a) && arr[a]) return arr[a].sd || arr[a].hd;
-        if (inFront(b) && arr[b]) return arr[b].sd || arr[b].hd;
+        if (inFront(a) && arr[a] && arr[a].bm) return arr[a].bm;
+        if (inFront(b) && arr[b] && arr[b].bm) return arr[b].bm;
       }
       return frontStill(f);
     };
@@ -1314,13 +1680,30 @@
       castH = 150;
       const scw = Math.round(castH * (0.75 + 2 * PADX)), sch = Math.round(castH * (1 + 2 * PADY));
       if (cast.width !== scw) { cast.width = scw; cast.height = sch; }
-      cast.style.width = (maxH * (0.75 + 2 * PADX)).toFixed(1) + 'px'; cast.style.height = (maxH * (1 + 2 * PADY)).toFixed(1) + 'px';
+      // bands: beside the pack from 0.105 pack heights inside its right edge (the pouch's rounded corners) to as far as the
+      // shadow reaches (0.25, or 0.36 while the pack is in the air); under it from 0.13 above its base to the canvas's end
+      CB.ry0 = Math.round(castH * (PADY - 0.06)); CB.by0 = Math.round(castH * (PADY + 1 - 0.13));
+      CB.ov = Math.round(castH * 0.08);
+      CB.bw = Math.round(castH * 0.705); CB.rwN = Math.round(castH * 0.355) + CB.ov; CB.rwW = Math.round(castH * 0.465) + CB.ov;
+      if (castR.width !== CB.rwW || castR.height !== sch - CB.ry0) { castR.width = CB.rwW; castR.height = sch - CB.ry0; }
+      if (castB.width !== CB.bw || castB.height !== sch - CB.by0) { castB.width = CB.bw; castB.height = sch - CB.by0; }
+      const cpx = maxH / castH;
+      CB.rw = CB.wide ? CB.rwW : CB.rwN;
+      castR.style.width = (CB.rw * cpx).toFixed(2) + 'px'; castR.style.height = (castR.height * cpx).toFixed(2) + 'px';
+      castB.style.width = (CB.bw * cpx).toFixed(2) + 'px'; castB.style.height = (castB.height * cpx).toFixed(2) + 'px';
+      CB.k = '';
       fdpr = Math.min(PHONE ? 2 : 1.5, window.devicePixelRatio || 1);
       if (PHONE) fdpr = Math.min(fdpr, Math.sqrt(1e6 / Math.max(1, SW * SH)));
       const sw = Math.round(SW * fdpr), sh = Math.round(SH * fdpr);
-      if (sw !== fw || sh !== fh) { fw = light.wall.width = sw; fh = light.wall.height = sh; gcv.width = acv.width = Math.ceil(sw / GS); gcv.height = acv.height = Math.ceil(sh / GS); }
+      if (sw !== fw || sh !== fh) {
+        fw = light.wall.width = sw; fh = light.wall.height = sh;
+        if (tctx) { light.wallT.width = sw; light.wallT.height = sh; }
+        gcv.width = acv.width = Math.ceil(sw / GS); gcv.height = acv.height = Math.ceil(sh / GS);
+      }
       packDirty = true; lastWall = ''; lastCast = ''; lastPack = ''; W0.key = W0.pend = '';
+      planBm();
       planHd();
+      syncBm();
     };
 
     /* --- the book as a function of u --- */
@@ -1384,12 +1767,12 @@
       // the two loaded frames around the angle (the set may be sparse): dissolve between them, hold whole frames
       const sharp = Math.abs(a) <= 32;
       const kf = a / 5, i0 = Math.floor(kf + 1e-6);
-      const at = i => frames[f][i === -18 ? EDGE_K : ((i % 72) + 72) % 72];
+      const at = i => { const e = frames[f][i === -18 ? EDGE_K : ((i % 72) + 72) % 72]; return e && e.bm ? e : null; };
       let lo = i0, hi = i0 + 1;
       while (lo > -18 && !at(lo)) lo--;
       while (hi < 18 && !at(hi)) hi++;
       const eLo = lo >= -18 ? at(lo) : null, eHi = hi <= 18 ? at(hi) : null;
-      const im = e => (e ? ((sharp && e.hd) || e.sd || e.hd) : null);
+      const im = e => (e ? e.bm : null);
       let A0 = im(eLo), B0 = im(eHi), frac = 0;
       // Never hold a mix of two poses more than 10 deg apart (it prints the label twice): a sparse set switches whole
       // frames at the midpoint and the box takes the foreshortening in between, so the turn still reads as continuous.
@@ -1410,16 +1793,28 @@
       const glint = sstep(80, 90, Math.abs(a));
       // a pack that waits edge-on stands still: one whole frame, no smear, no cross-blend
       if (held) { B0 = null; frac = 0; }
-      const key = `${f}|${k0}|${frac.toFixed(3)}|${whip > 0.02 || fore !== 1 ? a.toFixed(1) : ''}|${A0 ? A0.src : ''}|${B0 ? B0.src : ''}|${cw}|${shim.toFixed(3)}|${held ? 'h' + (held.tint || '') : ''}`;
+      const key = `${f}|${k0}|${frac.toFixed(3)}|${whip > 0.02 ? a.toFixed(1) : ''}|${A0 ? A0._id || A0.src : ''}|${B0 ? B0._id || B0.src : ''}|${cw}|${shim.toFixed(3)}|${held ? 'h' + (held.tint || '') : ''}`;
+      // the squeeze of the whip (and the foreshortening between two frames of a sparse set) is the canvas's own transform:
+      // the frames are copied into it 1:1 and the compositor does the scaling, about the pack's centre line as before
+      const sx = A0 ? lerp(1, 0.92, sstep(72, 90, Math.abs(a))) * fore : 1;
+      const sxk = sx === 1 ? '' : `scaleX(${sx.toFixed(4)})`;
+      if (A0 && canvas._sx !== sxk) { canvas._sx = sxk; canvas.style.transform = sxk; }
       if (key === lastPack && !packDirty) return A0;
       if (!A0) return null;                                 // nothing decoded for this flavour yet: keep what is on screen
       lastPack = key; packDirty = false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, cw, ch);
-      const sx = lerp(1, 0.92, sstep(72, 90, Math.abs(a))) * fore;
-      const smear = held ? 0 : whip * cw * 0.014 * (dirSign || 1);
-      const put = (im, alpha, dx) => { ctx.globalAlpha = alpha; ctx.drawImage(im, (cw - cw * sx) / 2 + dx, 0, cw * sx, ch); };
+      const smear = held ? 0 : whip * cw * 0.014 * (dirSign || 1) / sx;
+      // (a bitmap made for this canvas is copied; one made for another size, or the flat still, is fitted as before)
+      // Only the columns that hold the frame are copied (an edge-on frame is a sliver), at whole pixels (a fractional offset
+      // is a resampling of the whole frame: five times the cost of a copy).
+      const put = (im, alpha, dx) => {
+        ctx.globalAlpha = alpha; dx = Math.round(dx);
+        if (im.width !== cw || im.height !== ch) { ctx.drawImage(im, dx, 0, cw, ch); return; }
+        const q = im._cols, x0 = q ? Math.floor(q[0] * cw) : 0, x1 = q ? Math.ceil(q[1] * cw) : cw;
+        if (x1 - x0 >= cw * 0.9) ctx.drawImage(im, dx, 0); else if (x1 > x0) ctx.drawImage(im, x0, 0, x1 - x0, ch, x0 + dx, 0, x1 - x0, ch);
+      };
       if (held) {
         put(A0, 1, 0);
         // the target's own edge is not in either: the edge that waits is a silhouette in the target page's deep colour
@@ -1439,7 +1834,10 @@
         g.addColorStop(Math.max(0, c0 - 0.32), 'rgba(255,250,235,0)');
         g.addColorStop(c0, `rgba(255,252,240,${(0.95 * glint).toFixed(3)})`);
         g.addColorStop(Math.min(1, c0 + 0.32), 'rgba(255,250,235,0)');
-        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+        // (the glint is filled only where it is not clear, and only over the columns the frame holds)
+        const q = A0._cols, gx0 = q ? Math.max(0, Math.floor(q[0] * cw) - Math.ceil(Math.abs(smear)) - 2) : 0, gx1 = q ? Math.min(cw, Math.ceil(q[1] * cw) + Math.ceil(Math.abs(smear)) + 2) : cw;
+        const gy0 = Math.floor(Math.max(0, c0 - 0.32) * ch), gy1 = Math.ceil(Math.min(1, c0 + 0.32) * ch);
+        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
         ctx.globalCompositeOperation = 'source-over';
       }
       if (shim >= 0) {
@@ -1459,29 +1857,69 @@
 
     /* --- cast shadow of the current frame in the page's deep colour, along the one SUN vector --- */
     let lastCast = '';
+    // A frame's shadow is its silhouette, blurred. The blur is made ONCE per frame (and per radius) in the cast canvas's own
+    // space; a shadow frame is then two or three copies of it at the sun's offsets, the contact core and one tint: no blur
+    // filter and no downscale of the frame inside a frame of the turn.
+    const CAST_BLUR = 'filter' in sctx;
+    const silOf = (img, blur) => {
+      const W0 = cast.width, H0 = cast.height, H = castH;
+      let S = img._sil;
+      if (!S || S.w !== W0 || S.h !== H0) {
+        const base = document.createElement('canvas'); base.width = W0; base.height = H0;
+        const bc = base.getContext('2d', { willReadFrequently: true });
+        bc.drawImage(img._small || img, PADX * H, PADY * H, H * 0.75, H);
+        // (where the pack's own pixels end on the right: the band beside the pack starts just inside that edge)
+        let xr = Math.round((PADX + 0.75) * H);
+        try {
+          const d = bc.getImageData(0, 0, W0, H0).data;
+          scan: for (let x = Math.min(W0 - 1, xr + 2); x >= 0; x--) for (let y = 0; y < H0; y++) if (d[(y * W0 + x) * 4 + 3] > 24) { xr = x + 1; break scan; }
+          // (and the columns that hold any of the frame at all, as fractions of its width: an edge-on frame is a sliver, and
+          //  only that sliver is copied into the pack canvas)
+          let a0 = -1, a1 = -1;
+          const X0 = Math.floor(PADX * H), X1 = Math.min(W0, Math.ceil((PADX + 0.75) * H));
+          for (let x = X0; x < X1; x++) for (let y = 0; y < H0; y++) if (d[(y * W0 + x) * 4 + 3] > 0) { if (a0 < 0) a0 = x; a1 = x; break; }
+          if (a0 >= 0) img._cols = [clamp((a0 - 2 - PADX * H) / (0.75 * H)), clamp((a1 + 3 - PADX * H) / (0.75 * H))];
+        } catch (e) {}
+        S = img._sil = { w: W0, h: H0, base, xr, m: new Map() };
+      }
+      if (!CAST_BLUR || blur <= 0) return S.base;
+      const bk = blur.toFixed(2);
+      let cv = S.m.get(bk);
+      if (cv) return cv;
+      if (S.m.size >= 6) S.m.delete([...S.m.keys()][2]);        // (the two standing radii stay; the airborne ones rotate)
+      cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
+      const c = cv.getContext('2d', { willReadFrequently: true });
+      c.filter = `blur(${bk}px)`;
+      c.drawImage(S.base, 0, 0);
+      try { c.getImageData(0, 0, 1, 1); } catch (e) {}              // rastered now, not inside the first frame that draws it
+      S.m.set(bk, cv);
+      return cv;
+    };
+    // (the blur grows with the pack's height above the page in steps of 0.75 cast px: the small lift of a page turn makes no new silhouette)
+    const castBlur = airy => castH * (SUN.packBlur * 1.6) + 0.8 + Math.floor(castH * 0.02 * airy / 0.75) * 0.75;
+    const castWarm = img => { if (cast.width > 8 && img && img.width) { try { silOf(img, castH * 0.024); silOf(img, castBlur(0)); } catch (e) {} } };
     const drawCast = (img, deg, lift, boxH, deepRGB, long, squashK, top = 0) => {
       const hq = Math.max(1, boxH);
       const dist = (SUN.h.pack * long) + lift / hq * 1.6;        // in pack heights along the vector
       const ox = SUN.packOffset[0] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist, oy = SUN.packOffset[1] / Math.hypot(SUN.packOffset[0], SUN.packOffset[1]) * dist * 0.6;
-      const key = `${img ? img.src : ''}|${(deg / 1.5 | 0)}|${ox.toFixed(3)}|${rgb(deepRGB)}|${(lift | 0)}|${squashK.toFixed(2)}|${top.toFixed(2)}`;
+      const key = `${img ? img._id || img.src : ''}|${(deg / 1.5 | 0)}|${ox.toFixed(3)}|${rgb(deepRGB)}|${(lift | 0)}|${squashK.toFixed(2)}|${top.toFixed(2)}`;
       if (key === lastCast) return;
       lastCast = key;
       const W0 = cast.width, H0 = cast.height, H = castH;
       sctx.setTransform(1, 0, 0, 1, 0, 0);
       sctx.globalCompositeOperation = 'source-over'; sctx.globalAlpha = 1; sctx.filter = 'none';
       sctx.clearRect(0, 0, W0, H0);
-      if (!img) return;
+      if (!img) { CB.k = ''; rctx.clearRect(0, 0, castR.width, castR.height); bctx.clearRect(0, 0, castB.width, castB.height); return; }
       const px = PADX * H, py = PADY * H;
       const airy = clamp(lift / hq * 6);
       // title page (R4c): the pack stands in front of «хрустит.», so the shade of its top edge has to lie across the letters
       // beside it. A pass of its own, from the top of the silhouette only (it fades out below the shoulder), further along
       // the sun than the wall shade and crisper: the pack is close to the type.
-      if (top > 0.01 && 'filter' in sctx) {
+      if (top > 0.01 && CAST_BLUR) {
         const d = 0.062;
-        sctx.filter = `blur(${(H * 0.012).toFixed(2)}px)`;
         sctx.globalAlpha = 0.42 * top * (1 - airy);
-        sctx.drawImage(img, px + SUN.x * d * H, py + SUN.y * d * H, H * 0.75, H);
-        sctx.filter = 'none'; sctx.globalAlpha = 1;
+        sctx.drawImage(silOf(img, H * 0.012), SUN.x * d * H, SUN.y * d * H);
+        sctx.globalAlpha = 1;
         sctx.globalCompositeOperation = 'destination-out';
         const fg = sctx.createLinearGradient(0, py + H * 0.12, 0, py + H * 0.3);
         fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,1)');
@@ -1490,16 +1928,13 @@
       }
       // a wide, faint pass close to the pack (the wall right behind it darkens: this is what crosses the title's letters)
       // (only where the canvas can blur: a crisp second silhouette would read as a double shadow)
-      if ('filter' in sctx) {
+      if (CAST_BLUR) {
         const nb = SUN.x * 0.034, nby = SUN.y * 0.034;      // 0.034 pack heights along the sun: the shade leans down-right, no halo on the lit side
-        sctx.filter = `blur(${(H * 0.024).toFixed(2)}px)`;
         sctx.globalAlpha = 0.45 * (1 - airy);
-        sctx.drawImage(img, px + nb * H, py + nby * H, H * 0.75, H);
+        sctx.drawImage(silOf(img, H * 0.024), nb * H, nby * H);
       }
-      try { sctx.filter = `blur(${(H * (SUN.packBlur * 1.6 + 0.02 * airy) + 0.8).toFixed(2)}px)`; } catch (e) {}
       sctx.globalAlpha = 0.5 * (1 - 0.35 * airy);
-      sctx.drawImage(img, px + ox * H, py + oy * H, H * 0.75, H);
-      sctx.filter = 'none';
+      sctx.drawImage(silOf(img, castBlur(airy)), ox * H, oy * H);
       // contact core at the base: narrows as the pack turns edge-on, fades while the pack is in the air
       const cosw = Math.abs(Math.cos(deg * Math.PI / 180));
       const cwid = H * 0.75 * (0.14 + 0.72 * cosw) * (1 + squashK * 3);
@@ -1516,6 +1951,31 @@
       sctx.fillStyle = rgb(deepRGB);
       sctx.fillRect(0, 0, W0, H0);
       sctx.globalCompositeOperation = 'source-over';
+      // the two bands on the screen: whole cast pixels, copied 1:1
+      const S = img._sil, reach = Math.max(ox, SUN.x * 0.062) * H + 3 * castBlur(airy);
+      const wide = reach > 0.25 * H - 2;
+      if (wide !== CB.wide) { CB.wide = wide; CB.rw = wide ? CB.rwW : CB.rwN; castR.style.width = (CB.rw * maxH / castH).toFixed(2) + 'px'; }
+      // rx0 = the left edge of the band beside the pack; the band under the pack ends OV px further right
+      CB.rx0 = clamp(Math.round((S ? S.xr : (PADX + 0.75) * H) - 0.105 * H) - CB.ov, 0, W0 - CB.rw);
+      const ov = CB.ov, dy = CB.by0 - CB.ry0;
+      rctx.globalCompositeOperation = 'source-over';
+      rctx.clearRect(0, 0, castR.width, castR.height); rctx.drawImage(cast, CB.rx0, CB.ry0, CB.rw, castR.height, 0, 0, CB.rw, castR.height);
+      let fade = rctx.createLinearGradient(0, 0, ov, 0); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+      rctx.globalCompositeOperation = 'destination-in'; rctx.fillStyle = fade;
+      rctx.save(); rctx.beginPath(); rctx.rect(0, dy, ov, castR.height - dy); rctx.clip(); rctx.fillRect(0, dy, ov, castR.height - dy); rctx.restore();
+      bctx.globalCompositeOperation = 'source-over';
+      bctx.clearRect(0, 0, castB.width, castB.height); bctx.drawImage(cast, CB.rx0 + ov - CB.bw, CB.by0, CB.bw, castB.height, 0, 0, CB.bw, castB.height);
+      fade = bctx.createLinearGradient(CB.bw - ov, 0, CB.bw, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      bctx.globalCompositeOperation = 'destination-in'; bctx.fillStyle = fade;
+      bctx.save(); bctx.beginPath(); bctx.rect(CB.bw - ov, 0, ov, castB.height); bctx.clip(); bctx.fillRect(CB.bw - ov, 0, ov, castB.height); bctx.restore();
+    };
+    // the bands follow the pack's box (after the shadow is drawn: the band beside the pack follows the frame's own edge)
+    const placeCast = box => {
+      const u = box.h / castH, sc = box.h / maxH, x0 = box.x - PADX * box.h, y0 = box.y - PADY * box.h;
+      const k = `${box.x.toFixed(2)}|${box.y.toFixed(2)}|${box.h.toFixed(2)}|${CB.rx0}|${CB.rw}`;
+      if (k === CB.k) return; CB.k = k;
+      castR.style.transform = `translate3d(${(x0 + CB.rx0 * u).toFixed(3)}px, ${(y0 + CB.ry0 * u).toFixed(3)}px, 0) scale(${sc.toFixed(5)})`;
+      castB.style.transform = `translate3d(${(x0 + (CB.rx0 + CB.ov - CB.bw) * u).toFixed(3)}px, ${(y0 + CB.by0 * u).toFixed(3)}px, 0) scale(${sc.toFixed(5)})`;
     };
 
     /* --- the wall canvas: plate + cream margin, flood as light, gutter, pools --- */
@@ -1555,15 +2015,40 @@
     // a resting page whose leaves are repainted into the wall (no layers): the wall under them (plate, pools, gutter) is
     // kept, so a drift frame is one copy and the leaves, not the whole wall again
     const W0 = { cv: null, c: null, key: '', pend: '' };
+    // one wall frame. Remote (the stepped book): recorded here, rastered in the worker; a frame is skipped, not queued, while
+    // the worker still holds the last one. A layered rest (phones) is painted on this thread's wall, under the remote one.
     const drawWall = (from, to, r, em, poolMix, tp = 0) => {
-      const k0 = `${from}|${to}|${r.toFixed(4)}|${em.x | 0}|${em.y | 0}|${fw}x${fh}|${poolMix.toFixed(3)}|${tp.toFixed(3)}`;
+      const remote = !!(RC && RC.on && tctx);
+      if (!remote) return paintWall(wctx, '', from, to, r, em, poolMix, tp);
+      light.settle();
+      const now = performance.now();
+      // (a batch that is never answered: twice a second apart, then the wall is painted here)
+      if (RC.pend && now - RC.sentAt > 2500) { if (!stallAt) stallAt = now; else if (now - stallAt > 1000) { RC.kill('stall'); return false; } } else stallAt = 0;
+      if (light.layered) {
+        const did = paintWall(wctx, 'L', from, to, r, em, poolMix, tp);
+        if (did && !wallSeen) { wallSeen = true; light.wall.style.visibility = ''; }
+        // the remote wall above still shows the last frame of the turn (the same picture): three frames on, it is cleared
+        if (tShown) {
+          if (++tRest >= 3 && !RC.busy()) { tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, fw, fh); RC.flush(); tShown = false; }
+          forceFrames = Math.max(forceFrames, 2);
+        }
+        return did;
+      }
+      tRest = 0;
+      if (RC.busy()) { forceFrames = Math.max(forceFrames, 2); return false; }
+      const did = paintWall(tctx, 'T', from, to, r, em, poolMix, tp);
+      if (did) { RC.flush(light.takeHide()); tShown = true; }
+      return did;
+    };
+    const paintWall = (c, tag, from, to, r, em, poolMix, tp) => {
+      const k0 = `${tag}${from}|${to}|${r.toFixed(4)}|${em.x | 0}|${em.y | 0}|${fw}x${fh}|${poolMix.toFixed(3)}|${tp.toFixed(3)}`;
       const key = k0 + (CV_LIGHT ? '#' + light.key() : '');
       if (key === lastWall) return false;
       lastWall = key;
-      const c = wctx, s = fdpr, m = Math.round(margin * s);
+      const s = fdpr, m = Math.round(margin * s);
       c.setTransform(1, 0, 0, 1, 0, 0);
       if (CV_LIGHT && !W0.off && W0.key === k0 && W0.cv && W0.cv.width === fw && W0.cv.height === fh) {
-        c.globalAlpha = 1; c.globalCompositeOperation = 'copy'; c.drawImage(W0.cv, 0, 0); c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(W0.cv, 0, 0);      // (opaque onto opaque: a plain copy)
         light.paint(c); if (light.busy()) forceFrames = Math.max(forceFrames, 2);
         return true;
       }
@@ -1595,7 +2080,7 @@
         const wallC = L[to].wall, wc = hex(wallC);
         const settle = 1 - sstep(0.8, 1, r);                 // rim and glow die away as the page fills
         const gk = clamp(R / (260 * s), 0.25, 1);           // a small front has a small glow
-        const path = new Path2D();
+        const path = pathFor(c);
         for (let i = 0, n = 240; i <= n; i++) {
           const a = i / n * Math.PI * 2, q = R * radial(F, a, r);
           const x = X + Math.cos(a) * q, y = Y + Math.sin(a) * q;
@@ -1710,7 +2195,7 @@
           if (B && B.length) {
             // the pool hugs the words (one soft shape around the name and each line), so it adds as little shade as it can
             c.restore();
-            const path = new Path2D(), sig = 20 * s, e = (12 + 20) * s;
+            const path = pathFor(c), sig = 20 * s, e = (12 + 20) * s;
             B.forEach(b => {
               const x = b.x * s - e, y = b.y * s - e, w = b.w * s + 2 * e, h = b.h * s + 2 * e;
               if (path.roundRect) path.roundRect(x, y, w, h, Math.min(w, h) * 0.4); else path.rect(x, y, w, h);
@@ -1734,9 +2219,9 @@
       if (CV_LIGHT && (done || idle) && !light.layered && !FROZEN) {
         // (kept from the second repaint of the same wall on: only a page that rests and drifts pays for the copy)
         if (W0.pend === k0) {
-          if (!W0.cv) { W0.cv = document.createElement('canvas'); W0.c = W0.cv.getContext('2d', { alpha: false }); }
+          if (!W0.cv) { W0.cv = c.newPath ? RC.canvas(1, 1, { alpha: false }) : document.createElement('canvas'); W0.c = W0.cv.getContext('2d', { alpha: false }); }
           if (W0.cv.width !== fw || W0.cv.height !== fh) { W0.cv.width = fw; W0.cv.height = fh; }
-          W0.c.globalCompositeOperation = 'copy'; W0.c.drawImage(light.wall, 0, 0); W0.key = k0;
+          W0.c.globalCompositeOperation = 'source-over'; W0.c.globalAlpha = 1; W0.c.drawImage(c.canvas, 0, 0); W0.key = k0;
         } else W0.pend = k0;
       } else if (W0.cv && light.layered) { W0.cv.width = W0.cv.height = 1; W0.key = W0.pend = ''; }
       if (CV_LIGHT) { light.paint(c); if (light.busy()) forceFrames = Math.max(forceFrames, 2); }
@@ -1798,7 +2283,6 @@
       // breath = cos(3 deg) foreshortening about the pack's centre line + a hair of lift
       const bx = 1 - 0.0055 * (1 - Math.cos(breath * Math.PI)) - 0.004 * breath, by = -box.h * 0.0022 * breath;
       turn.style.transform = `translate3d(${(box.x + box.w * (1 - bx) / 2).toFixed(2)}px, ${(box.y + dropY + by + box.h * squash).toFixed(2)}px, 0) scale(${(sc * bx * (1 + squash * 0.6)).toFixed(4)}, ${(sc * sq).toFixed(4)}) skewY(${(breath * 0.22).toFixed(3)}deg)`;
-      cast.style.transform = `translate3d(${(box.x - PADX * box.h).toFixed(2)}px, ${(box.y - PADY * box.h).toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
       hit.style.transform = `translate3d(${(box.x + box.w * 0.08).toFixed(1)}px, ${(box.y + box.h * 0.06).toFixed(1)}px, 0)`;
       hit.style.width = (box.w * 0.84).toFixed(1) + 'px'; hit.style.height = (box.h * 0.9).toFixed(1) + 'px';
     };
@@ -1837,7 +2321,7 @@
         // until that is in, a silhouette in the target's deep colour. Never the old flavour's foil on the new wall.
         let held = null, fNow = k < s ? fa : fb;
         if (cut.hold0 && !cut.ok && fa !== fb) {
-          if (frames[fb][EDGE_K]) { fNow = fb; held = {}; } else held = { tint: toHex(mix(L[cut.to].deep, L[cut.to].wall, 0.25)) };
+          if (drawable(fb, EDGE_K)) { fNow = fb; held = {}; } else held = { tint: toHex(mix(L[cut.to].deep, L[cut.to].wall, 0.25)) };
         }
         pack = { box, f: fNow, deg, lift: Math.sin(Math.PI * k) * 14, squash: 0, held };
         if (k >= s && !cut.em) { cut.em = emitterOf(box); crunchSwap(); }
@@ -1940,7 +2424,8 @@
       const ck = cut ? clamp((performance.now() - cut.t0) / cut.ms) : 0;
       const tfc = cut ? (cut.to === 5 ? 0.5 + 0.1 * sstep(0.8, 1, ck) : cut.from === 5 ? 0.6 - 0.1 * sstep(0, 0.2, ck) : 0) : u - E[4];
       const co = (1 - sstep(0.5, 0.6, tfc)).toFixed(3);
-      if (cast._o !== co) { cast._o = co; cast.style.opacity = co; }
+      placeCast(pack.box);
+      if (cast._o !== co) { cast._o = co; castR.style.opacity = castB.style.opacity = co; }
 
       /* hit area: only where the pack is the page's own (title + spreads) */
       const hitOn = !cut && page < 5 && restK > 0.5;
@@ -2064,7 +2549,8 @@
       };
     };
     // a forward step plays only on decoded frames: the whole coarse set of the flavour that leaves and of the one that arrives
-    const sdDone = f => !jobs.some(j => !j.hd && j.f === f) && sdBusy[f] === 0 && !!frames[f][0];
+    // (decoded = held as a bitmap; a flavour two pages away has its files only, and is made drawable when it is aimed at)
+    const sdDone = f => !jobs.some(j => !j.hd && j.f === f) && sdBusy[f] === 0 && drawable(f, 0) && frames[f].every(e => !e || !(e.sd || e.hd) || e.bm);
     const fwdReady = to => sdDone(clamp(to - 1, 0, N - 1)) && sdDone(clamp(to - 2, 0, N - 1));
     const startStep = to => {
       const a = restIdx, u0 = REST[a], u1 = REST[to], uA = E[a] - CONFIG.FLOOD.lead, uB = uA + CONFIG.FLOOD.len;
@@ -2076,7 +2562,15 @@
     };
     const stepBy = dir => {
       inputAt = performance.now();
-      if (locked()) { if (dir === lockDir() && lockK() >= 0.75) queued = dir; return; }      // at most one step, queued in the last quarter
+      if (locked()) {
+        if (dir === lockDir() && lockK() >= 0.75) {      // at most one step, queued in the last quarter
+          queued = dir;
+          // (the frames of the page after next are made drawable while this turn ends, so the queued one starts on time)
+          const at = step ? step.to : book.cut ? book.cut.to : waiting ? waiting.to : restIdx;
+          setAim(clamp(at + dir - 1, 0, N - 1));
+        }
+        return;
+      }
       const to = restIdx + dir;
       if (to < 0 || to > 5) return;
       openGate(1); startLoading();
@@ -2086,12 +2580,14 @@
       const fb = clamp(to - 1, 0, N - 1);
       jobs.forEach(j => { if (!j.hd && (j.f === fb || j.f === clamp(to - 2, 0, N - 1))) j.pass = Math.min(j.pass, -1); });
       if (fb !== current) { current = fb; trimHd(); }
+      setAim(clamp(to - 2, 0, N - 1));
       pump();
       waiting = { to, t0: performance.now() };
       kick();
     };
     const arrive = () => {
       warmLight();
+      syncBm();
       if (locked()) return;
       const q = queued, pj = pendingJump; queued = 0; pendingJump = null;
       syncScroll();
@@ -2238,7 +2734,7 @@
       const fb = clamp(to - 1, 0, N - 1);
       ++jumpSeq;
       // what the pack can land on: its hold frame, the front frame, or (a turntable that never arrives) the decoded flat still
-      const landed = () => !!(frames[fb][kOfDeg(holdDeg(to))] || frames[fb][0] || (book.cut && book.cut.hold0 && performance.now() - book.cut.hold0 > 1500 && frontStill(fb)));
+      const landed = () => !!(drawable(fb, kOfDeg(holdDeg(to))) || drawable(fb, 0) || (book.cut && book.cut.hold0 && performance.now() - book.cut.hold0 > 1500 && frontStill(fb)));
       if (!landed()) {
         const ek = EDGE_K;
         jobs.forEach(j => { if (j.f === fb && !j.hd && (j.k === 0 || j.k === kOfDeg(holdDeg(to)) || j.k === ek)) j.pass = -2; });
@@ -2276,15 +2772,16 @@
     /* --- lean --- */
     if (FINE && !FROZEN) on(window, 'pointermove', e => { if (e.pointerType === 'mouse') { leanT = clamp((e.clientX / innerWidth - 0.5) * 2, -1, 1); kick(); } }, { passive: true });
 
-    /* --- intro: once per session, from an already-visible page --- */
+    /* --- intro: on every load that opens on the title page, a reload included (PLAN-info 12.1); not after the engine's own
+           layout-family reload (REFLOW), which reopens the reader's page as it stood --- */
     const startIntro = () => {
       let want = false, freeze = null;
       if (FROZEN || DEBUG.intro === 0) want = false;
       else if (DEBUG.intro != null && DEBUG.intro > 0 && DEBUG.intro < 1) { want = true; freeze = DEBUG.intro; }
       else if (DEBUG.intro === 1) want = true;
-      else { try { want = !sessionStorage.getItem('fd-intro'); } catch (e) { want = true; } }
+      else want = !REFLOW && !introSeen && location.hash.length < 2;      // (a deep link opens another page: no title intro under it)
       if (!want || scrollPos() > wrapTop + 4) return;
-      try { sessionStorage.setItem('fd-intro', '1'); } catch (e) {}
+      introSeen = true;
       intro = { t0: performance.now(), k: freeze };
       book.intro = 0;
       root.classList.add('fd-intro');
@@ -2389,7 +2886,7 @@
     render();
     loop();
     let tries = 0;
-    const waitReady = () => { if (packReady || ++tries > 30) readyDone(); else setTimeout(waitReady, 50); };
+    const waitReady = () => { if ((packReady && wallReady) || ++tries > 30) readyDone(); else setTimeout(waitReady, 50); };
     waitReady();
 
     return () => {
@@ -2397,7 +2894,8 @@
       io && io.disconnect();
       if (lenis) { if (lenisRaf && window.gsap) window.gsap.ticker.remove(lenisRaf); lenis.destroy(); }
       const y = uOfScroll();
-      light.destroy(); cast.remove(); turn.remove(); chipsLayer.remove(); hit.remove();
+      if (RC) { RC.destroy(); if (RCUR === RC) RCUR = null; }
+      light.destroy(); castR.remove(); castB.remove(); turn.remove(); chipsLayer.remove(); hit.remove();
       wrap.parentNode.insertBefore(stage, wrap); wrap.remove();
       stage.classList.remove('fd-stage');
       root.classList.remove('fd-pack-ready', 'fd-intro');
@@ -2410,6 +2908,9 @@
   // an in-place teardown left the old smooth-scroll tween fighting the new pin, a reload with the page's hash is clean
   // (PAGES' deep links reopen #melon ... #buy).
   let destroy = null, mode = null;
+  // this load is the engine's own reload after a change of layout family (set just before location.reload() below)
+  let REFLOW = false, introSeen = false;
+  try { REFLOW = !!sessionStorage.getItem('fd-reflow'); if (REFLOW) sessionStorage.removeItem('fd-reflow'); } catch (e) {}
   const boot = () => {
     const m = family();
     if (m === mode) return;
@@ -2425,7 +2926,6 @@
     setMode(m);
     destroy = m === 'static' ? buildStatic() : buildPinned(m);
   };
-  try { if (sessionStorage.getItem('fd-reflow')) { sessionStorage.removeItem('fd-reflow'); history.scrollRestoration = 'auto'; } } catch (e) {}
   [mqPhone, mqLand, mqReduced].forEach(mq => (mq.addEventListener ? mq.addEventListener('change', boot) : mq.addListener(boot)));
   boot();
 })();

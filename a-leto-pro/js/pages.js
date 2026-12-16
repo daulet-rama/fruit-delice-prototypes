@@ -80,7 +80,7 @@
   const BUY = CFG.buy || {};
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const arrow = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
-  const shopHTML = flavor => ['wb', 'ozon', 'b2b'].map(key => {
+  const shopHTML = flavor => ['kaspi', 'ozon', 'b2b'].map(key => {
     const b = BUY[key]; if (!b || !b.label) return '';
     const url = (flavor && b.perFlavour && b.perFlavour[flavor]) || b.url || '';
     const text = key === 'b2b' ? ' shop--text' : '';
@@ -148,6 +148,8 @@
      THE OPEN PAGE: pill label, switch, status region, hash, browser surfaces
      ===================================================================== */
   const HASH = CFG.hashes || {};
+  const hashKey = () => { try { return decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch (e) { return ''; } };
+  let deepDone = true;                 // false while a deep link from the opened URL is still on its way to its page
   const idOf = p => (p >= 1 && p <= 4 ? FLAVORS[p - 1] : p === 5 ? 'buy' : '');
   let announced = false, pillFlavor;
   const showPill = flavor => {
@@ -167,11 +169,11 @@
     if (el.sw) { if (flavorNow) el.sw.dataset.i = String(page - 1); else if (!pinned()) el.sw.removeAttribute('data-i'); }
     // screen readers hear the page that opens (not the title page on load)
     if (el.status && !(first && page === 0)) { el.status.textContent = (COPY.status || [])[page] || ''; announced = true; }
-    // the hash follows the pages
-    if (!FROZEN && !quiet && !(first && !location.hash)) {
-      const id = idOf(page), want = id ? '#' + id : '';
-      const have = location.hash, same = have === want || (HASH[have.slice(1).toLowerCase()] === id && id);
-      if (!same) { try { history.replaceState(history.state, '', want || location.pathname + location.search); } catch (e) {} }
+    // the URL does not follow the pages (PLAN-info 12.1): a reload or a shared address never lands mid-book.
+    // A deep link that was opened stays in the address bar only while its own page is open.
+    if (!FROZEN && !quiet && !first && location.hash && deepDone) {
+      const t = HASH[hashKey()];
+      if (t && t !== idOf(page)) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} }
     }
     if (!pinned()) {
       root.dataset.page = String(Math.min(page, 5)); root.dataset.flavor = flavorNow || '';
@@ -577,7 +579,7 @@
   };
   /* the open page is the one under the middle of the window, whatever way the reader got there (an instant jump, a
      dragged scrollbar, a restored position). Below the book (the info pages and the footer) no flavour is open:
-     the pill says «Где купить», the hash and the browser colour go back to the paper. */
+     the pill says «Где купить» and the browser colour goes back to the paper. */
   const pickPage = () => {
     if (pinned()) return;
     const mid = W.innerHeight / 2;
@@ -656,15 +658,20 @@
     if (i < 0 || (c && c.saveData)) return;
     const q = A.seq && A.seq[target], dir = q && q.sd && q.sd.dir;
     if (!dir) return;
-    // the frame the pack lands on, then the two edge-on frames (13 KB each): what a jump that has to wait can show of its target
+    // the frame the pack lands on, then the edge-on frame (13 KB): what a jump that has to wait can show of its target
     const get = src => { try { const im = new Image(); im.decoding = 'async'; im.src = src; if (im.decode) im.decode().catch(() => {}); } catch (e) {} };
     get(dir + '01.webp');
-    if (q.edge && Array.isArray(q.edge.src)) q.edge.src.forEach(get);
+    if (q.edge && Array.isArray(q.edge.src) && q.edge.src[0]) get(q.edge.src[0]);   // ENGINE draws frame 19 only
   };
   const intent = e => { const a = e.target.closest && e.target.closest('[data-jump]'); if (a) warmTo(a.dataset.jump); };
   ['pointerover', 'touchstart', 'focusin'].forEach(t => D.addEventListener(t, intent, { passive: true }));
-  const fromHash = () => HASH[decodeURIComponent(location.hash.slice(1)).toLowerCase()];
-  W.addEventListener('hashchange', () => { const t = fromHash(); if (t && idOf(pageNow) !== t) go(t); });
+  const fromHash = () => HASH[hashKey()];
+  W.addEventListener('hashchange', () => {
+    const t = fromHash();
+    if (!t || idOf(pageNow) === t) return;
+    deepDone = false;
+    go(t).then(() => { deepDone = true; }, () => { deepDone = true; });
+  });
 
   /* =====================================================================
      BOOT
@@ -700,9 +707,18 @@
   setPage(b0 && typeof b0.page === 'number' ? b0.page : 0, true);
   applyMode();
 
-  // a deep link opens its page: #melon or #dynya, #watermelon or #arbuz, #apricot or #abrikos, #plum or #sliva, #buy
+  // a deep link in the URL that was opened opens its page: #dynya or #melon, #arbuz or #watermelon, #abrikos or #apricot,
+  // #sliva or #plum, #kupit or #buy. Without one the book opens on the title page (the inline boot script in index.html
+  // drops the hash on a reload and never lets the browser restore a scroll offset).
   const target = !FROZEN && fromHash();
   if (target) {
+    deepDone = false;
+    // ENGINE's layout-family reload passes the open page in the hash: it is the book's own state, not an address to keep
+    const own = !!(W.FD_BOOT && W.FD_BOOT.reflow);
+    const settled = () => {
+      deepDone = true;
+      if (own && location.hash) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} }
+    };
     const want = target === 'buy' ? 5 : FLAVORS.indexOf(target) + 1;
     warmFirst(); near(want);
     const ready = b0 && b0.ready && typeof b0.ready.then === 'function' ? b0.ready : Promise.resolve();
@@ -710,7 +726,7 @@
     // open it once the book is ready, and make sure it stuck (smooth scroll may still be settling right after load)
     let tries = 0;
     const openIt = () => {
-      if (pageNow === want || ++tries > 3) return;
+      if (pageNow === want || ++tries > 3) { settled(); return; }
       go(target).then(() => setTimeout(openIt, 700));
     };
     Promise.all([ready, loaded]).then(() => requestAnimationFrame(() => requestAnimationFrame(openIt)));

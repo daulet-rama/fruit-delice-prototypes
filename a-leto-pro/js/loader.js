@@ -48,7 +48,14 @@
   items.push(hold);
 
   /* critical set (PLAN-info §10.2), requested with the URL + mode the engine/CSS use, so the browser reuses it */
-  function img(src, cors) {
+  /* The engine draws these from ImageBitmaps it makes from the FILE (decoded off the main thread, PLAN-info 12.4), so the
+     critical set is fetched as files and shared: FDLoader.files[absolute URL] = Promise<Blob>. One request per file. */
+  var files = api.files = {}, canFile = !!(w.fetch && w.createImageBitmap && w.Blob && w.URL);
+  function img(src, cors, asImg) {
+    if (canFile && !asImg) {
+      var key; try { key = new URL(src, d.baseURI).href; } catch (e) { key = src; }
+      return files[key] || (files[key] = fetch(src).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }));
+    }
     var i = new Image(); if (cors) i.crossOrigin = 'anonymous';
     i.decoding = 'async'; i.src = src; keep.push(i);
     return i.decode ? i.decode() : new Promise(function (r) { i.onload = i.onerror = r; });
@@ -61,18 +68,20 @@
     var phone = mm('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)');
     var c = navigator.connection || {}, slow = !!c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '');
     var h = ''; try { h = decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch (e) {}
-    var deep = { 'дыня': 'melon', 'арбуз': 'watermelon', 'абрикос': 'apricot', 'слива': 'plum' }[h] || ((A.flavors || []).indexOf(h) >= 0 ? h : null);
+    var HS = (w.FD_CONFIG && w.FD_CONFIG.hashes) || {};
+    var deep = { 'дыня': 'melon', 'арбуз': 'watermelon', 'абрикос': 'apricot', 'слива': 'plum', 'dynya': 'melon', 'arbuz': 'watermelon', 'abrikos': 'apricot', 'sliva': 'plum' }[h] || ((A.flavors || []).indexOf(HS[h]) >= 0 ? HS[h] : null) || ((A.flavors || []).indexOf(h) >= 0 ? h : null);
+    var still = R.classList.contains('is-static') || RM;      // (the static book lights its pages with CSS masks: an image request, as before)
     var L = A.light || {}, q = A.seq && A.seq[deep || (A.hero && A.hero.flavor) || 'melon'];
     var src = function (v) { return v && (typeof v === 'string' ? v : (phone && v.src_m) || v.src); };
-    [src(L.near && L.near[deep || 'paper']), src(L.far), src(L.fleck)].forEach(function (s) { if (s) add(img(s, 1), phone ? 0.8 : 2); });
+    [src(L.near && L.near[deep || 'paper']), src(L.far), src(L.fleck)].forEach(function (s) { if (s) add(img(s, 1, still), phone ? 0.8 : 2); });
     if (!q || !q.sd || !q.sd.dir || R.classList.contains('is-static') || RM) return;
     var dir = function (s) { return s.replace(/\/?$/, '/'); }, nn = function (n) { return (n < 10 ? '0' : '') + n + '.webp'; };
     var fr = function (x) { return (((Math.round(x / 5) % 72) + 72) % 72) + 1; };
     var hdAll = (q.hd && q.hd.frames) || A.hold || [], hd = A.hold || hdAll, pose = !deep && A.hero && isFinite(A.hero.deg) ? A.hero.deg : 0;
-    var near = [fr(pose - 5), fr(pose), fr(pose + 5)], want = hd.concat([1, 19, 55], near);
+    var near = [fr(pose - 5), fr(pose), fr(pose + 5)], want = hd.concat([1, 19], near);
     // phones and slow networks: exactly the engine's sparse set for the first screen (front, +-15, the title pose, the two
     // edge-on frames), nothing it will not draw; the rest of the whip follows from the engine once the page is revealed
-    if (phone || slow) want = [1, fr(15), fr(-15), fr(pose), 19, 55];
+    if (phone || slow) want = [1, fr(15), fr(-15), fr(pose), 19];
     want.forEach(function (n, i) {
       if (want.indexOf(n) === i && (q.frames || []).indexOf(n) >= 0) add(img(dir(q.sd.dir) + nn(n)), 1);
     });

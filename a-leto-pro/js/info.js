@@ -15,7 +15,7 @@
     storage: null,     // e.g. 'в сухом прохладном месте'
     maker: null,       // { name, address }
     b2b: null,         // { label, url }: the wholesale contact; wins over FD_CONFIG.buy.b2b
-    rating: null,      // { wb, ozon, count, url }
+    rating: null,      // { kaspi, ozon, count, url }
     reviews: null      // [ { text, author, source, url } ]
   };
   if (window.FD_FACTS && typeof window.FD_FACTS === 'object') Object.assign(FD_FACTS, window.FD_FACTS);
@@ -51,7 +51,9 @@
      The title and last pages carry no flavour: the layer keeps the last one the reader saw. */
   let flavor = null;
   function setFlavor(f) {
-    if (!isF(f) || f === flavor) return;
+    if (!isF(f)) return;
+    if (wantF) { wantF = null; clearTimeout(wantT); }          // a direct call outruns a queued one
+    if (f === flavor) return;
     flavor = f;
     if (info) info.setAttribute('data-f', f);
     $$('[data-info-with]').forEach(el => { el.textContent = RU[f].with; });
@@ -60,9 +62,21 @@
     renderShops();
     leadRow();
   }
-  document.addEventListener('fd:page', e => { if (e.detail && isF(e.detail.flavor)) setFlavor(e.detail.flavor); });
+  /* The book's page turns reach the layer late: the layer lies below the book, nobody sees it during a turn, and its
+     writes (texts, table, shop rows) plus leadRow's layout read would land on the turn's heaviest frame (the edge-on
+     swap). The last flavour named wins; it is applied 1.4 s later in idle time, or at once when the layer comes on screen. */
+  let wantF = null, wantT = 0;
+  const applyWant = () => { clearTimeout(wantT); wantT = 0; const f = wantF; wantF = null; if (f) setFlavor(f); };
+  function queueFlavor(f) {
+    if (!isF(f)) return;
+    wantF = f;
+    clearTimeout(wantT);
+    wantT = setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(applyWant, { timeout: 600 }); else applyWant(); }, 1400);
+  }
+  document.addEventListener('fd:page', e => { if (e.detail) queueFlavor(e.detail.flavor); });
+  document.addEventListener('fd:info', e => { if (e.detail && e.detail.visible && wantF) applyWant(); });
   if (window.MutationObserver) {
-    new MutationObserver(() => { if (isF(root.getAttribute('data-flavor'))) setFlavor(root.getAttribute('data-flavor')); })
+    new MutationObserver(() => queueFlavor(root.getAttribute('data-flavor')))
       .observe(root, { attributes: true, attributeFilter: ['data-flavor'] });
     // fallback for a book without the contract: the switch's current button
     const sw = document.querySelector('.switch');
@@ -72,7 +86,7 @@
         const b = sw.querySelector('[aria-current="true"], [aria-pressed="true"]');
         if (!b) return;
         const f = b.getAttribute('data-flavor') || b.getAttribute('data-f') || FLAVORS[btns().indexOf(b)];
-        if (isF(f)) setFlavor(f);
+        queueFlavor(f);
       }).observe(sw, { subtree: true, attributes: true, attributeFilter: ['aria-current', 'aria-pressed'] });
     }
   }

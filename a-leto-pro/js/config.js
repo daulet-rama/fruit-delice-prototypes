@@ -9,21 +9,21 @@ window.FD_CONFIG = {
   siteUrl: 'https://daulet-rama.github.io/fruit-delice-prototypes/a-leto/',
 
   buy: {
-    wb:   { label: 'Wildberries', url: '', perFlavour: { melon: '', watermelon: '', apricot: '', plum: '' } },
-    ozon: { label: 'Ozon',        url: '', perFlavour: { melon: '', watermelon: '', apricot: '', plum: '' } },
-    b2b:  { label: 'Оптом и для магазинов', url: '' }
+    kaspi: { label: 'Kaspi.kz',  url: '', perFlavour: { melon: '', watermelon: '', apricot: '', plum: '' } },
+    ozon:  { label: 'Ozon',     url: '', perFlavour: { melon: '', watermelon: '', apricot: '', plum: '' } },
+    b2b:   { label: 'Оптом и для магазинов', url: '' }
   },
 
   /* pages: 0 title, 1 melon, 2 watermelon, 3 apricot, 4 plum, 5 last page */
   flavors: ['melon', 'watermelon', 'apricot', 'plum'],
 
-  /* deep links: English id and Russian alias -> page target for FDBook.jumpTo() */
+  /* deep links (only from the URL that was opened; the URL does not follow the pages): id and alias -> target for FDBook.jumpTo() */
   hashes: {
     melon: 'melon', dynya: 'melon',
     watermelon: 'watermelon', arbuz: 'watermelon',
     apricot: 'apricot', abrikos: 'apricot',
     plum: 'plum', sliva: 'plum',
-    buy: 'buy', vkusy: 'melon'
+    buy: 'buy', kupit: 'buy', vkusy: 'melon'
   },
 
   /* per-page browser surfaces in the static book (the pinned book sets theme-color in main.js render()) */

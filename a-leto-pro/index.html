@@ -76,10 +76,21 @@ body { background-image: url(a/grain.webp); }
      FD_BOOT.fail() is called by the CDN scripts' onerror and by the 2.5 s ceiling below. */
   (function (w, d) {
     var root = d.documentElement, mm = w.matchMedia;
+    /* PLAN-info 12.1: a reload opens the title page, as a first visit does. The browser never restores a scroll offset;
+       a reload drops the hash; only a deep link in the URL that was opened (#dynya ... #kupit) opens another page.
+       ENGINE's layout-family reload ("reflow", sessionStorage fd-reflow) keeps its hash: it reopens the reader's page.
+       A page restored from the back/forward cache runs none of this and keeps the reader's state. */
+    var reflow = false, reload = false;
+    try { history.scrollRestoration = 'manual'; } catch (e) {}
+    try { reflow = !!sessionStorage.getItem('fd-reflow'); } catch (e) {}
+    try { var nav = performance.getEntriesByType('navigation')[0]; reload = !!nav && nav.type === 'reload'; } catch (e) {}
+    if (reload && !reflow && location.hash) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} }
+    if (!location.hash) w.scrollTo(0, 0);
     var still = mm('(prefers-reduced-motion: reduce)').matches || /[?&]static\b/.test(location.search) ||
                 mm('(orientation: landscape) and (max-height: 520px)').matches;
     root.classList.add('js', still ? 'is-static' : 'is-pinned');
     w.FD_BOOT = {
+      reload: reload, reflow: reflow,
       failed: false,
       fail: function () {
         if (this.failed || (w.FDBook && w.FDBook.mode)) return;
@@ -128,7 +139,7 @@ body { background-image: url(a/grain.webp); }
   <div class="sheet" id="sheet" popover aria-labelledby="sheet-title">
     <p class="sheet__title" id="sheet-title">Четыре вкуса, 50&nbsp;г</p>
     <div class="sheet__list" data-buy-list>
-      <span class="shop shop--off">Wildberries</span>
+      <span class="shop shop--off">Kaspi.kz</span>
       <span class="shop shop--off">Ozon</span>
       <span class="shop shop--off shop--text">Оптом и&nbsp;для магазинов</span>
     </div>
@@ -282,7 +293,7 @@ body { background-image: url(a/grain.webp); }
         <p class="claims finale__claims"><span>Только фрукт</span> <span>Без добавления сахара*</span> <span>Без консервантов</span> <span>50&nbsp;<b class="unit">г</b></span></p>
         <p class="note finale__note">*Содержит природные сахара фруктов.</p>
         <div class="finale__shop" data-buy-list>
-          <span class="shop shop--off">Wildberries</span>
+          <span class="shop shop--off">Kaspi.kz</span>
           <span class="shop shop--off">Ozon</span>
           <span class="shop shop--off shop--text">Оптом и&nbsp;для магазинов</span>
         </div>
@@ -407,17 +418,22 @@ body { background-image: url(a/grain.webp); }
       </details>
       <details class="info-qa">
         <summary><span class="info-qa__q">Где купить?</span><span class="info-qa__ico" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M4 10h12"/><path class="info-qa__v" d="M10 4v12"/></svg></span></summary>
-        <div class="info-qa__a"><p>На&nbsp;<span class="info-a" data-shop="wb">Wildberries</span> и&nbsp;<span class="info-a" data-shop="ozon">Ozon</span>. Магазинам и&nbsp;кофейням&nbsp;— <span class="info-a" data-shop="b2b">оптом</span>.</p></div>
+        <div class="info-qa__a"><p>На&nbsp;<span class="info-a" data-shop="kaspi">Kaspi.kz</span> и&nbsp;<span class="info-a" data-shop="ozon">Ozon</span>. Магазинам и&nbsp;кофейням&nbsp;— <span class="info-a" data-shop="b2b">оптом</span>.</p></div>
       </details>
     </div>
   </section>
 
 </section>
 
+<section class="grant" aria-label="АО «Фонд науки»">
+  <img class="grant__logo" src="a/partners/fond-nauki_h.webp" width="551" height="168" alt="АО «Фонд науки» (Ғылым қоры акционерлік қоғамы)" loading="lazy" decoding="async">
+  <p class="grant__text">DP25996875 «Производство фруктовой продукции с&nbsp;использованием технологии сушки»</p>
+</section>
+
 <footer class="foot">
 <div class="info-foot">
   <nav class="info-foot__shops" aria-label="Где купить">
-    <span class="info-shop" data-shop="wb">Wildberries</span>
+    <span class="info-shop" data-shop="kaspi">Kaspi.kz</span>
     <span class="info-shop" data-shop="ozon">Ozon</span>
     <span class="info-shop info-shop--b2b" data-shop="b2b" data-shop-label>Для&nbsp;магазинов</span>
   </nav>

@@ -397,8 +397,10 @@ a.shop--text:hover { background: none; border-color: transparent; text-decoratio
 .plate--watermelon .plate__print { left: calc(var(--u) * -4.5); top: -7%; }
 .plate--watermelon .plate__heap { right: 3.5vw; bottom: 3.5%; }
 
-/* ----- Абрикос (recto): the macro plate, a landscape print off the bottom right, a smaller pack over it ----- */
-.plate--apricot { --ns: calc(var(--u) * 8.2); --sh: calc(var(--u) * 37); --sx: 76%; --sbm: 9%; --pw: calc(var(--u) * 64); --pa: 1600 / 1276; --prot: -2deg; --pos: 50% 50%; --hw: calc(var(--u) * 16); }
+/* ----- Абрикос (recto): the macro plate, a landscape print off the bottom right, a smaller pack over it. The pack stands on the
+   print's empty left paper, over the leaf shadow (client, 16.12, twice: "further left"): every chip and fruit of the picture
+   shows beside it, the paper still backs the orange pack, and the pack clears the dock ----- */
+.plate--apricot { --ns: calc(var(--u) * 8.2); --sh: calc(var(--u) * 37); --sx: 62.5%; --sbm: 10.5%; --pw: calc(var(--u) * 64); --pa: 1600 / 1276; --prot: -2deg; --pos: 50% 50%; --hw: calc(var(--u) * 16); }
 .plate--apricot .plate__text { left: 5.2vw; top: 14%; }
 .plate--apricot .plate__print { right: calc(var(--u) * -7); bottom: -7%; }
 .plate--apricot .plate__heap { left: 6vw; bottom: 5%; }
@@ -676,8 +678,10 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
   .plate--watermelon .plate__print { left: calc(var(--gx) - var(--m) * 9); top: 28%; }
   .plate--watermelon .plate__heap { right: auto; left: calc(var(--gx) - var(--m) * 6); bottom: calc(62px + var(--sb)); }
 
-  .plate--apricot { --ns: calc(var(--m) * 19); --sx: calc(50% - var(--m) * 6); --pw: calc(var(--m) * 86); --hw: calc(var(--m) * 36); }
-  .plate--apricot .plate__print { right: calc(var(--gx) - var(--m) * 16); bottom: auto; top: 32%; }
+  /* phones: the pack keeps the page margin (visible edge about 33 px at 390) and the print rides higher, so the pack
+     covers its empty paper only: all the fruit of the picture is in view */
+  .plate--apricot { --ns: calc(var(--m) * 19); --sx: calc(50% - var(--m) * 14.5); --pw: calc(var(--m) * 86); --hw: calc(var(--m) * 36); }
+  .plate--apricot .plate__print { right: calc(var(--gx) - var(--m) * 16); bottom: auto; top: 28%; }
   .plate--apricot .plate__heap { left: auto; right: calc(var(--gx) - var(--m) * 3); bottom: calc(64px + var(--sb)); }
 
   .plate--plum { --ns: calc(var(--m) * 24); --sx: calc(50% + var(--m) * 7); --pw: calc(var(--m) * 60); --hw: calc(var(--m) * 43); }
@@ -735,7 +739,7 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
   .plate--melon { --ns: calc(var(--m) * 27); }
   .plate--melon .plate__print { top: 36%; }
   .plate--watermelon .plate__print { top: 33%; }
-  .plate--apricot .plate__print { top: 34%; }
+  .plate--apricot .plate__print { top: 31%; }
   .plate--plum .plate__print { top: 35%; }
   /* last page: the room goes to the packs (160 px wide at 375x667, 151 px at 360x640). The heading, the gaps,
      the leading of the claims and the wholesale line close up instead; the two shop buttons keep their 44 px */
@@ -872,3 +876,20 @@ html.js.is-pinned:not([data-mode]):not(.fd-info-on) .foot { display: none; }
 /* below the book the sound toggle steps aside (the buy pill stays reachable) */
 .sound { transition: background-color .2s ease, opacity .25s ease, visibility 0s; }
 .ui.is-info .sound { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s .25s; }
+
+/* Grant strip (client, 16.12): the partner lockup and project line on paper, right above the green footer.
+   The lockup has black text lines, so it lives on cream, never on the green. */
+.grant {
+  position: relative; z-index: 30;
+  display: flex; align-items: center; justify-content: center; gap: clamp(18px, 2.8vw, 44px);
+  padding: clamp(30px, 4vw, 56px) var(--pad) clamp(34px, 4.4vw, 64px);
+  background: var(--cream); color: var(--green);
+  border-top: 1px solid rgb(30 70 2 / .12);
+}
+.grant__logo { display: block; flex: none; width: auto; height: clamp(46px, 4.4vw, 64px); }
+.grant__text { margin: 0; max-width: 50ch; font: 500 .9375rem/1.45 var(--sans); letter-spacing: .005em; text-wrap: balance; }
+@media (max-width: 760px) {
+  .grant { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .grant__logo { height: 46px; }
+  .grant__text { max-width: none; font-size: .875rem; }
+}
